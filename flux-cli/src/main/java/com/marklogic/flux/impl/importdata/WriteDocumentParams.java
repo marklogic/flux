@@ -180,9 +180,6 @@ public class WriteDocumentParams<T extends WriteDocumentsOptions> implements Wri
     @CommandLine.Mixin
     private ClassifierParams classifierParams = new ClassifierParams();
 
-    @CommandLine.Mixin
-    private NucliaParams nucliaParams = new NucliaParams();
-
     private boolean streaming;
 
     public Map<String, String> makeOptions() {
@@ -233,10 +230,6 @@ public class WriteDocumentParams<T extends WriteDocumentsOptions> implements Wri
 
         if (classifierParams != null) {
             options.putAll(classifierParams.makeOptions());
-        }
-
-        if (nucliaParams != null) {
-            options.putAll(nucliaParams.makeOptions());
         }
 
         if (additionalWriteOptions != null) {
