@@ -160,14 +160,25 @@ public class S3Params {
         if (path == null) {
             return null;
         }
+
+        int separator = path.indexOf("://");
+        if (separator < 0) {
+            return null;
+        }
+
+        int end = separator + 3;
+        while (end < path.length() && "/?#".indexOf(path.charAt(end)) < 0) {
+            end++;
+        }
+
         try {
-            URI uri = new URI(path);
+            URI uri = new URI(path.substring(0, end));
             String scheme = uri.getScheme();
             if ("s3a".equals(scheme) || "s3".equals(scheme) || "s3n".equals(scheme)) {
                 return uri.getHost();
             }
         } catch (URISyntaxException e) {
-            // Not a valid URI — fall through to return null
+            // Not a valid URI authority — fall through to return null
         }
         return null;
     }
