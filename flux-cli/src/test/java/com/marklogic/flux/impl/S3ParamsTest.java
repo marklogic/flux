@@ -167,11 +167,13 @@ class S3ParamsTest {
     @Test
     void extractBucketFromS3aUri() {
         assertEquals("my-bucket", S3Params.extractBucket("s3a://my-bucket/some/prefix/"));
+        assertEquals("my-bucket", S3Params.extractBucket("s3a://my-bucket/spaces are allowed/file.csv"));
     }
 
     @Test
     void extractBucketFromS3Uri() {
         assertEquals("my-bucket", S3Params.extractBucket("s3://my-bucket/file.csv"));
+        assertEquals("my-bucket", S3Params.extractBucket("s3://my-bucket/spaces are allowed/file.csv"));
     }
 
     @Test
