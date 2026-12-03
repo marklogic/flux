@@ -79,7 +79,7 @@ classification by default:
 If you only need classification on the chunks, include `--classifier-skip-document`. This avoids one classifier request
 per document—reducing total request volume and helping stay within licensed concurrency limits—and omits the
 document-level classification element while still classifying all chunks. Note that `--classifier-skip-document` should
-be used together with `--splitter-*` options (or Nuclia); otherwise, no text will be classified.
+be used together with `--splitter-*` options; otherwise, no text will be classified.
 
 For example, the following options split the text of each document into chunks and classify only the chunks:
 
