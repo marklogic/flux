@@ -11,6 +11,7 @@ import com.marklogic.flux.impl.OptionsUtil;
 import com.marklogic.flux.impl.export.ReadDocumentParams;
 import com.marklogic.flux.impl.importdata.ClassifierParams;
 import com.marklogic.flux.impl.importdata.EmbedderParams;
+import com.marklogic.flux.impl.importdata.IncrementalWriteParams;
 import com.marklogic.flux.impl.importdata.NucliaParams;
 import com.marklogic.flux.impl.importdata.SplitterParams;
 import com.marklogic.spark.Options;
@@ -177,6 +178,12 @@ public class CopyCommand extends AbstractCommand<DocumentCopier> implements Docu
         private boolean uriTemplateWarnOnMissingField;
 
         @CommandLine.Option(
+            names = "--output-uri-template-hash-values",
+            description = "Hashes each resolved expression value in the URI template using SHA-256 before constructing the document URI."
+        )
+        private boolean uriTemplateHashValues;
+
+        @CommandLine.Option(
             names = {"--output-doc-metadata"},
             description = "Specify one or more metadata values to be added to each document; e.g. --output-doc-metadata param=value ."
         )
@@ -207,6 +214,9 @@ public class CopyCommand extends AbstractCommand<DocumentCopier> implements Docu
         @CommandLine.Mixin
         private NucliaParams nucliaParams = new NucliaParams();
 
+        @CommandLine.Mixin
+        private IncrementalWriteParams incrementalWriteParams = new IncrementalWriteParams();
+
         protected Map<String, String> makeOptions() {
             Map<String, String> options = splitterParams != null ? splitterParams.makeOptions() : new HashMap<>();
 
@@ -221,6 +231,8 @@ public class CopyCommand extends AbstractCommand<DocumentCopier> implements Docu
             if (nucliaParams != null) {
                 options.putAll(nucliaParams.makeOptions());
             }
+
+            options.putAll(incrementalWriteParams.makeOptions());
 
             if (metadataValues != null) {
                 metadataValues.entrySet().forEach(entry -> options.put(
@@ -252,7 +264,8 @@ public class CopyCommand extends AbstractCommand<DocumentCopier> implements Docu
                 Options.WRITE_URI_REPLACE, uriReplace,
                 Options.WRITE_URI_SUFFIX, uriSuffix,
                 Options.WRITE_URI_TEMPLATE, uriTemplate,
-                Options.WRITE_URI_TEMPLATE_WARN_ON_MISSING_FIELD, uriTemplateWarnOnMissingField ? "true" : null
+                Options.WRITE_URI_TEMPLATE_WARN_ON_MISSING_FIELD, uriTemplateWarnOnMissingField ? "true" : null,
+                Options.WRITE_URI_TEMPLATE_HASH_VALUES, uriTemplateHashValues ? "true" : null
             );
 
             if (additionalWriteOptions != null) {
@@ -329,6 +342,12 @@ public class CopyCommand extends AbstractCommand<DocumentCopier> implements Docu
         }
 
         @Override
+        public CopyWriteDocumentsOptions incrementalWrite(Consumer<IncrementalWriteOptions> consumer) {
+            consumer.accept(incrementalWriteParams);
+            return this;
+        }
+
+        @Override
         public CopyWriteDocumentsParams temporalCollection(String temporalCollection) {
             this.temporalCollection = temporalCollection;
             return this;
@@ -391,6 +410,12 @@ public class CopyCommand extends AbstractCommand<DocumentCopier> implements Docu
         @Override
         public CopyWriteDocumentsOptions uriTemplateWarnOnMissingField() {
             this.uriTemplateWarnOnMissingField = true;
+            return this;
+        }
+
+        @Override
+        public CopyWriteDocumentsOptions uriTemplateHashValues() {
+            this.uriTemplateHashValues = true;
             return this;
         }
 

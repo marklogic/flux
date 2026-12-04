@@ -77,4 +77,26 @@ public interface StructuredDataImporter<T extends StructuredDataImporter<T>> ext
      * @since 2.1.0
      */
     T groupBy(String columnName, Consumer<GroupByOptions<?>> consumer);
+
+    /**
+     * Specify a strategy for sanitizing the top-level column names in the Dataset read from the data source before
+     * documents are constructed. Applied before any {@link #where(String)} filtering and any grouping/aggregation
+     * configured via {@link #groupBy(String, Consumer)}. A {@link #where(String)} expression can therefore refer
+     * to the sanitized column names without wrapping them in backticks, while {@link #groupBy(String, Consumer)}
+     * and its options accept either the sanitized or the original name of a column.
+     * <p>
+     * Only the top-level column names in the data source are sanitized. The fields in an aggregation created via
+     * {@link GroupByOptions#aggregateColumns(String, String...)} are named after the sanitized columns they are
+     * built from, while the name of the aggregation itself is used as given. Names of fields nested within a struct
+     * or array column in the data source are not affected.
+     * </p>
+     *
+     * @param strategy the strategy to use for sanitizing column names; defaults to {@link ColumnNameStrategy#NONE}
+     * @return this importer instance
+     * @since 2.2.0
+     */
+    default T columnNameStrategy(ColumnNameStrategy strategy) {
+        // Default implementation for backwards compatibility with implementations of this interface created before 2.2.0.
+        throw new UnsupportedOperationException("columnNameStrategy is not supported by this importer");
+    }
 }

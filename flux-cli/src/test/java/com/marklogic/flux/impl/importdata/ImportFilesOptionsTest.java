@@ -42,6 +42,7 @@ class ImportFilesOptionsTest extends AbstractOptionsTest {
             "--uri-suffix", ".suffix",
             "--uri-template", "/test/{value}.json",
             "--uri-template-warn-on-missing-field",
+            "--uri-template-hash-values",
             "--streaming",
             "--extract-text",
             "--extracted-text-document-type", "XML",
@@ -91,6 +92,7 @@ class ImportFilesOptionsTest extends AbstractOptionsTest {
             Options.WRITE_URI_SUFFIX, ".suffix",
             Options.WRITE_URI_TEMPLATE, "/test/{value}.json",
             Options.WRITE_URI_TEMPLATE_WARN_ON_MISSING_FIELD, "true",
+            Options.WRITE_URI_TEMPLATE_HASH_VALUES, "true",
             Options.STREAM_FILES, "true",
             Options.WRITE_EXTRACTED_TEXT, "true",
             Options.WRITE_EXTRACTED_TEXT_DOCUMENT_TYPE, "XML",
@@ -124,7 +126,9 @@ class ImportFilesOptionsTest extends AbstractOptionsTest {
             "--splitter-sidecar-max-chunks", "10",
             "--splitter-sidecar-document-type", "xml",
             "--splitter-sidecar-collections", "c1,c2",
+            "--splitter-sidecar-inherit-collections",
             "--splitter-sidecar-permissions", "role1,read,role2,update",
+            "--splitter-sidecar-inherit-permissions",
             "--splitter-sidecar-root-name", "root1",
             "--splitter-sidecar-uri-prefix", "/prefix",
             "--splitter-sidecar-uri-suffix", ".json",
@@ -143,7 +147,9 @@ class ImportFilesOptionsTest extends AbstractOptionsTest {
             Options.WRITE_SPLITTER_SIDECAR_MAX_CHUNKS, "10",
             Options.WRITE_SPLITTER_SIDECAR_DOCUMENT_TYPE, "XML",
             Options.WRITE_SPLITTER_SIDECAR_COLLECTIONS, "c1,c2",
+            Options.WRITE_SPLITTER_SIDECAR_INHERIT_COLLECTIONS, "true",
             Options.WRITE_SPLITTER_SIDECAR_PERMISSIONS, "role1,read,role2,update",
+            Options.WRITE_SPLITTER_SIDECAR_INHERIT_PERMISSIONS, "true",
             Options.WRITE_SPLITTER_SIDECAR_ROOT_NAME, "root1",
             Options.WRITE_SPLITTER_SIDECAR_URI_PREFIX, "/prefix",
             Options.WRITE_SPLITTER_SIDECAR_URI_SUFFIX, ".json",
@@ -221,6 +227,9 @@ class ImportFilesOptionsTest extends AbstractOptionsTest {
         assertFalse(options.containsKey(Options.WRITE_URI_TEMPLATE_WARN_ON_MISSING_FIELD),
             "As a boolean option, this should not be present when the option is not set so that the feature " +
                 "defaults to false, as of Flux 2.0.0.");
+        assertFalse(options.containsKey(Options.WRITE_URI_TEMPLATE_HASH_VALUES),
+            "As a boolean option, this should not be present when the option is not set so that the feature " +
+                "defaults to false, as of Flux 2.2.0.");
     }
 
     @Test
@@ -233,6 +242,7 @@ class ImportFilesOptionsTest extends AbstractOptionsTest {
             "--incremental-write-schema", "mySchema",
             "--incremental-write-view", "myView",
             "--incremental-write-hash-name", "customHash",
+            "--incremental-write-source-uri-name", "mySourceUri",
             "--incremental-write-timestamp-name", "customTimestamp",
             "--incremental-write-disable-json-canonicalization",
             "--incremental-write-json-exclusion", "/json1",
@@ -249,6 +259,7 @@ class ImportFilesOptionsTest extends AbstractOptionsTest {
             Options.WRITE_INCREMENTAL_SCHEMA, "mySchema",
             Options.WRITE_INCREMENTAL_VIEW, "myView",
             Options.WRITE_INCREMENTAL_HASH_KEY_NAME, "customHash",
+            Options.WRITE_INCREMENTAL_SOURCE_URI_KEY_NAME, "mySourceUri",
             Options.WRITE_INCREMENTAL_TIMESTAMP_KEY_NAME, "customTimestamp",
             Options.WRITE_INCREMENTAL_CANONICALIZE_JSON, "false",
             Options.WRITE_INCREMENTAL_JSON_EXCLUSIONS, "/json1\n/json2",
