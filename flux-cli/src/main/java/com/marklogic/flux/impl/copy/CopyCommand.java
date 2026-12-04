@@ -12,7 +12,6 @@ import com.marklogic.flux.impl.export.ReadDocumentParams;
 import com.marklogic.flux.impl.importdata.ClassifierParams;
 import com.marklogic.flux.impl.importdata.EmbedderParams;
 import com.marklogic.flux.impl.importdata.IncrementalWriteParams;
-import com.marklogic.flux.impl.importdata.NucliaParams;
 import com.marklogic.flux.impl.importdata.SplitterParams;
 import com.marklogic.spark.Options;
 import org.apache.spark.sql.*;
@@ -212,9 +211,6 @@ public class CopyCommand extends AbstractCommand<DocumentCopier> implements Docu
         private ClassifierParams classifierParams = new ClassifierParams();
 
         @CommandLine.Mixin
-        private NucliaParams nucliaParams = new NucliaParams();
-
-        @CommandLine.Mixin
         private IncrementalWriteParams incrementalWriteParams = new IncrementalWriteParams();
 
         protected Map<String, String> makeOptions() {
@@ -226,10 +222,6 @@ public class CopyCommand extends AbstractCommand<DocumentCopier> implements Docu
 
             if (classifierParams != null) {
                 options.putAll(classifierParams.makeOptions());
-            }
-
-            if (nucliaParams != null) {
-                options.putAll(nucliaParams.makeOptions());
             }
 
             options.putAll(incrementalWriteParams.makeOptions());

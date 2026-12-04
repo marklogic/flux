@@ -192,24 +192,6 @@ class ImportFilesOptionsTest extends AbstractOptionsTest {
     }
 
     @Test
-    void nucliaOptions() {
-        ImportFilesCommand command = (ImportFilesCommand) getCommand(
-            "import-files",
-            "--connection-string", "user:password@host:8001",
-            "--path", "anywhere",
-            "--nuclia-nua-key", "test-api-key",
-            "--nuclia-api-url", "http://localhost:8000/api",
-            "--nuclia-timeout", "300"
-        );
-
-        assertOptions(command.getWriteParams().makeOptions(),
-            Options.WRITE_NUCLIA_NUA_KEY, "test-api-key",
-            Options.WRITE_NUCLIA_API_URL, "http://localhost:8000/api",
-            Options.WRITE_NUCLIA_TIMEOUT, "300"
-        );
-    }
-
-    @Test
     void emptyJsonPointerPath() {
         ImportFilesCommand command = (ImportFilesCommand) getCommand(
             "import-files",
