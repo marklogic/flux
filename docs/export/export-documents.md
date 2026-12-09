@@ -263,6 +263,29 @@ effectively issues that only occur when viewing the file within Windows and do n
 ZIP file. The contents of the file are correct and if you were to import them with Flux via the `import-files` 
 command, you will get the expected results.
 
+## URIs with parent directory segments
+
+Flux writes each document to a file whose path is the document URI appended to the path specified via `--path`. When 
+using `--compression ZIP`, the document URI is used as the name of the entry in the ZIP file. 
+
+Starting in Flux 2.2.0, Flux will not export a document whose URI contains a `..` path segment, such as 
+`/a/../../b.json`. Such a URI could otherwise cause a file to be written outside the path specified via `--path`, or 
+produce a ZIP entry that is written outside the directory that the ZIP file is later extracted to. This also applies 
+when the segment is percent-encoded, such as `%2e%2e`. 
+
+When Flux encounters such a URI, the command fails with an error that identifies the URI. To export the other 
+documents, use the options for [specifying a query](#specifying-a-query) to exclude the document. A URI that only 
+contains consecutive periods within a segment, such as `/a..b/c.json`, is not affected.
+
+## Failures when writing files
+
+Starting in Flux 2.2.0, the command fails when Flux is unable to finish writing a file. This includes an error that 
+occurs while closing a ZIP file, or while completing an upload to a cloud storage location such as S3. Prior to Flux 
+2.2.0, such an error was not reported, and the command could complete successfully while leaving an incomplete file. 
+
+Flux does not delete a file that it was unable to finish writing. After resolving the cause of the error, run the 
+command again rather than using a file from the failed run.
+
 ## Specifying an encoding
 
 MarkLogic stores all content [in the UTF-8 encoding](https://docs.marklogic.com/guide/search-dev/encodings_collations#id_87576).
