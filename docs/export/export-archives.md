@@ -88,6 +88,19 @@ ZIP file. The contents of the file are correct and if you were to import them wi
 command, you will get the expected results.
 
 
+### URIs with parent directory segments
+
+Each document URI is used as the name of an entry in an archive file. Starting in Flux 2.2.0, Flux will not export a 
+document whose URI contains a `..` path segment, as described in the 
+[guide for exporting documents](export-documents.md#uris-with-parent-directory-segments). The command fails with an 
+error that identifies the URI.
+
+### Failures when writing archive files
+
+Starting in Flux 2.2.0, the command fails when Flux is unable to finish writing an archive file, such as when an upload 
+to a cloud storage location cannot be completed. See the 
+[guide for exporting documents](export-documents.md#failures-when-writing-files) for more information.
+
 ## Controlling document metadata
 
 Each exported document will have all of its associated metadata - collections, permissions, quality, properties, and 

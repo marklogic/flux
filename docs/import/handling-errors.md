@@ -30,6 +30,13 @@ archive files written containing failed documents.
 You can later use the `import-archive-files` command to retry these failed documents, presumably after making a fix to 
 either the data or your application that will allow the documents to be successfully imported.
 
+Starting in Flux 2.2.0, the following applies to these archive files:
+
+- A failed document whose URI contains a `..` path segment is not written to an archive file, as the URI is used as 
+the name of an entry in the file. Flux logs a warning that identifies the URI, and the document is still reported as 
+failed.
+- If Flux is unable to finish writing an archive file, the command fails instead of completing with an incomplete file.
+
 ## Errors with Snappy compression
 
 When importing files compressed [using Snappy](https://google.github.io/snappy/), such as Parquet files, 

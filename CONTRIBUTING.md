@@ -221,7 +221,7 @@ to something you can access):
 
 ```
 $SPARK_HOME/bin/spark-submit --class com.marklogic.flux.spark.Submit \
---packages org.apache.hadoop:hadoop-aws:3.3.4,org.apache.hadoop:hadoop-client:3.3.4 \
+--packages org.apache.hadoop:hadoop-aws:3.5.0,org.apache.hadoop:hadoop-client:3.5.0 \
 --master spark://NYWHYC3G0W:7077 \
 flux-cli/build/libs/marklogic-flux-*-all.jar \
 import-files --path "s3a://changeme/" \
