@@ -3,8 +3,15 @@
  */
 package com.marklogic.flux.impl.importdata;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.marklogic.client.io.DOMHandle;
+import com.marklogic.client.io.JacksonHandle;
 import com.marklogic.flux.api.ColumnNameStrategy;
 import com.marklogic.flux.api.FluxException;
+import com.marklogic.flux.tde.JsonTdeBuilder;
+import com.marklogic.flux.tde.TdeBuilder;
+import com.marklogic.flux.tde.TdeInputs;
+import com.marklogic.flux.tde.XmlTdeBuilder;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Row;
 import org.apache.spark.sql.RowFactory;
@@ -15,8 +22,13 @@ import org.apache.spark.sql.types.StructType;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.w3c.dom.Document;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -345,17 +357,22 @@ class StructuredDataParamsTest {
             "Unexpected message: " + ex.getMessage());
     }
 
-    @Test
-    void sanitizedNamesDifferingOnlyByCase() {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void sanitizedNamesDifferingOnlyByCase(boolean caseSensitive) {
         StructuredDataParams params = groupBy(TRANSACTION)
             .columnNameStrategy(ColumnNameStrategy.SIMPLE)
             .aggregateColumns("items", PERCENT);
 
         Dataset<Row> source = readFile().withColumnRenamed(CUSTOMER, "item_name");
-        FluxException ex = assertThrows(FluxException.class, () -> params.applyTransformations(source));
-        assertTrue(ex.getMessage().toLowerCase().contains("`item_name` is ambiguous"), "'Item Name' and 'item_name' are sanitized to names " +
-            "that Spark cannot tell apart, as it ignores case by default. The error should identify the " +
-            "ambiguous name; message: " + ex.getMessage());
+        sparkSession.conf().set("spark.sql.caseSensitive", Boolean.toString(caseSensitive));
+        try {
+            FluxException ex = assertThrows(FluxException.class, () -> params.applyTransformations(source));
+            assertEquals("Unable to apply the 'SIMPLE' column name strategy; columns 'item_name' and 'Item Name' " +
+                "sanitize to 'item_name' and 'Item_Name', which differ only by case.", ex.getMessage());
+        } finally {
+            sparkSession.conf().set("spark.sql.caseSensitive", "false");
+        }
     }
 
     @Test
@@ -375,9 +392,9 @@ class StructuredDataParamsTest {
         Dataset<Row> dataset = groupBy("Transaction_Number")
             .columnNameStrategy(ColumnNameStrategy.SIMPLE)
             .where("Customer_Name = 'Jane'")
-            .aggregateColumns("items", "Item_Name", "Contribution_Amount_Net_Alt_Sales")
+            .aggregateColumns("items", "Item_Name", "Contribution_Amount__Net_Alt__Sales_")
             .orderAggregation("items", "Item_Name", false)
-            .drop("Contribution")
+            .drop("Contribution__")
             .applyTransformations(readFile());
 
         verifySanitizedAggregation(dataset);
@@ -405,7 +422,7 @@ class StructuredDataParamsTest {
             .drop(PERCENT, "Customer_Name")
             .applyTransformations(readFile());
 
-        assertArrayEquals(new String[]{"Transaction_Number", "Item_Name", "Contribution_Amount_Net_Alt_Sales"},
+        assertArrayEquals(new String[]{"Transaction_Number", "Item_Name", "Contribution_Amount__Net_Alt__Sales_"},
             dataset.schema().names(), "A column can be dropped via either its original name or its sanitized name.");
         assertEquals(2, dataset.count());
     }
@@ -417,26 +434,169 @@ class StructuredDataParamsTest {
             .aggregateColumns("line items", ITEM, AMOUNT)
             .applyTransformations(readFile());
 
-        assertArrayEquals(new String[]{"Transaction_Number", "Customer_Name", "Contribution", "line items"},
+        assertArrayEquals(new String[]{"Transaction_Number", "Customer_Name", "Contribution__", "line items"},
             dataset.schema().names(), "The user chooses the name of an aggregation, so it is used as-is.");
     }
 
     @Test
     void collidingNamesCannotBeAvoidedByDroppingColumn() {
-        Dataset<Row> source = readFile().withColumnRenamed(CUSTOMER, "Contribution");
+        Dataset<Row> source = readFile().withColumnRenamed(CUSTOMER, "Contribution__");
         StructuredDataParams params = new StructuredDataParams()
             .columnNameStrategy(ColumnNameStrategy.SIMPLE)
             .drop(PERCENT);
 
         FluxException ex = assertThrows(FluxException.class, () -> params.applyTransformations(source));
-        assertEquals("Unable to apply the 'SIMPLE' column name strategy; columns 'Contribution' and " +
-                "'Contribution %' both sanitize to 'Contribution'.", ex.getMessage(),
+        assertEquals("Unable to apply the 'SIMPLE' column name strategy; columns 'Contribution__' and " +
+                "'Contribution %' both sanitize to 'Contribution__'.", ex.getMessage(),
             "Column names are sanitized before any column is dropped.");
+    }
+
+    @Test
+    void simpleStrategyAppliesTdeNamingRules() {
+        Dataset<Row> dataset = new StructuredDataParams()
+            .columnNameStrategy(ColumnNameStrategy.SIMPLE)
+            .applyTransformations(namingRulesDataset());
+
+        assertArrayEquals(new String[]{"_1stPlace", "_2nd_Place", "prénom", "email_domain", "\"Mixed Name\""},
+            dataset.schema().names());
+    }
+
+    @Test
+    void whereWithSanitizedNames() {
+        assertEquals(1, new StructuredDataParams()
+            .columnNameStrategy(ColumnNameStrategy.SIMPLE)
+            .where("_1stPlace = 'Gold'")
+            .applyTransformations(namingRulesDataset()).count());
+        assertEquals(1, new StructuredDataParams()
+            .columnNameStrategy(ColumnNameStrategy.SIMPLE)
+            .where("`prénom` = 'Jane'")
+            .applyTransformations(namingRulesDataset()).count());
+
+        StructuredDataParams params = new StructuredDataParams()
+            .columnNameStrategy(ColumnNameStrategy.SIMPLE)
+            .where("prénom = 'Jane'");
+        Dataset<Row> source = namingRulesDataset();
+        FluxException ex = assertThrows(FluxException.class, () -> params.applyTransformations(source));
+        assertTrue(ex.getMessage().startsWith("Unable to apply 'where' clause: 'prénom = 'Jane''; cause: "),
+            "Unexpected message: " + ex.getMessage());
+    }
+
+    @Test
+    void originalAndSanitizedReferencesWithNewRules() {
+        for (String reference : List.of("1stPlace", "_1stPlace")) {
+            Dataset<Row> dataset = groupBy(reference)
+                .columnNameStrategy(ColumnNameStrategy.SIMPLE)
+                .aggregateColumns("names", "prénom")
+                .applyTransformations(namingRulesDataset());
+            assertArrayEquals(new String[]{"_1stPlace", "_2nd_Place", "email_domain", "\"Mixed Name\"", "names"},
+                dataset.schema().names(), "Unexpected schema for reference: " + reference);
+        }
+
+        StructType schema = new StructType().add("id", DataTypes.IntegerType)
+            .add("$price", DataTypes.StringType).add("email@domain", DataTypes.StringType);
+        Dataset<Row> source = sparkSession.createDataFrame(List.of(RowFactory.create(1, "9.99", "a@b.c")), schema);
+        for (List<String> columnsToDrop : List.of(List.of("$price", "email@domain"), List.of("_price", "email_domain"))) {
+            Dataset<Row> dataset = new StructuredDataParams()
+                .columnNameStrategy(ColumnNameStrategy.SIMPLE)
+                .drop(columnsToDrop.toArray(new String[0]))
+                .applyTransformations(source);
+            assertArrayEquals(new String[]{"id"}, dataset.schema().names(), "Unexpected schema for: " + columnsToDrop);
+        }
+    }
+
+    @Test
+    void tdeColumnsUseSanitizedNames() {
+        Dataset<Row> dataset = new StructuredDataParams()
+            .columnNameStrategy(ColumnNameStrategy.SIMPLE)
+            .applyTransformations(namingRulesDataset());
+
+        TdeInputs inputs = new TdeInputs("junit", "naming")
+            .withColumnTypes(Map.of("_1stPlace", "string"))
+            .withNullableColumns(List.of("_2nd_Place"));
+        List<TdeBuilder.Column> columns = new ArrayList<>();
+        new SparkColumnIterator(dataset.schema(), inputs).forEachRemaining(columns::add);
+
+        assertEquals(5, columns.size());
+        for (int i = 0; i < columns.size(); i++) {
+            assertEquals(dataset.schema().names()[i], columns.get(i).getName());
+            assertEquals(columns.get(i).getName(), columns.get(i).getVal());
+        }
+        assertEquals("string", columns.get(0).getScalarType());
+        assertTrue(columns.get(1).isNullable());
+        assertFalse(columns.get(0).isNullable());
+    }
+
+    @Test
+    void xpathSafeNamesReachDocumentsAndBothTemplateFormats() {
+        Dataset<Row> source = readSuperscriptCsv();
+        assertArrayEquals(new String[]{"id", "area\u00B2"}, new StructuredDataParams()
+            .applyTransformations(source).schema().names(), "The default strategy must remain unchanged.");
+
+        Dataset<Row> dataset = new StructuredDataParams()
+            .columnNameStrategy(ColumnNameStrategy.SIMPLE)
+            .applyTransformations(source);
+        assertArrayEquals(new String[]{"id", "area_"}, dataset.schema().names());
+        assertEquals(List.of("{\"id\":1,\"area_\":12.5}", "{\"id\":2,\"area_\":30.25}"),
+            dataset.orderBy("id").toJSON().collectAsList());
+
+        for (String namespace : List.of("", "org:example")) {
+            TdeInputs inputs = new TdeInputs("junit", "safe_names").withCollections("safe-names");
+            if (!namespace.isEmpty()) {
+                inputs.withXmlRootName("row", namespace);
+            }
+            String expectedVal = namespace.isEmpty() ? "area_" : "ns1:area_";
+            JsonNode jsonColumn = assertInstanceOf(JacksonHandle.class, new JsonTdeBuilder()
+                .buildTde(inputs, new SparkColumnIterator(dataset.schema(), inputs)).getWriteHandle())
+                .get().path("template").path("rows").get(0).path("columns").get(1);
+            assertEquals("area_", jsonColumn.path("name").asText());
+            assertEquals(expectedVal, jsonColumn.path("val").asText());
+
+            Document xml = assertInstanceOf(DOMHandle.class, new XmlTdeBuilder()
+                .buildTde(inputs, new SparkColumnIterator(dataset.schema(), inputs)).getWriteHandle()).get();
+            assertEquals("area_", xml.getElementsByTagNameNS("http://marklogic.com/xdmp/tde", "name").item(1).getTextContent());
+            assertEquals(expectedVal, xml.getElementsByTagNameNS("http://marklogic.com/xdmp/tde", "val").item(1).getTextContent());
+        }
+    }
+
+    @Test
+    void deliberateValOverrideUsesTheNewSafeName() {
+        Dataset<Row> dataset = new StructuredDataParams()
+            .columnNameStrategy(ColumnNameStrategy.SIMPLE)
+            .applyTransformations(readSuperscriptCsv());
+        TdeInputs inputs = new TdeInputs("junit", "safe_names")
+            .withColumnVals(Map.of("area_", "node('area_')"));
+
+        JsonNode jsonColumn = assertInstanceOf(JacksonHandle.class, new JsonTdeBuilder()
+            .buildTde(inputs, new SparkColumnIterator(dataset.schema(), inputs)).getWriteHandle())
+            .get().path("template").path("rows").get(0).path("columns").get(1);
+        assertEquals("area_", jsonColumn.path("name").asText());
+        assertEquals("node('area_')", jsonColumn.path("val").asText());
+        Document xml = assertInstanceOf(DOMHandle.class, new XmlTdeBuilder()
+            .buildTde(inputs, new SparkColumnIterator(dataset.schema(), inputs)).getWriteHandle()).get();
+        assertEquals("node('area_')", xml.getElementsByTagNameNS("http://marklogic.com/xdmp/tde", "val").item(1).getTextContent());
+    }
+
+    private Dataset<Row> readSuperscriptCsv() {
+        return sparkSession.read().option("header", true).option("inferSchema", true)
+            .csv("src/test/resources/delimited-files/tde-naming-superscript.csv");
+    }
+
+    private Dataset<Row> namingRulesDataset() {
+        StructType schema = new StructType()
+            .add("1stPlace", DataTypes.StringType)
+            .add("2nd Place", DataTypes.StringType)
+            .add("prénom", DataTypes.StringType)
+            .add("email@domain", DataTypes.StringType)
+            .add("\"Mixed Name\"", DataTypes.StringType);
+        return sparkSession.createDataFrame(List.of(
+            RowFactory.create("Gold", "Silver", "Jane", "jane@example.org", "Alpha"),
+            RowFactory.create("Bronze", "Copper", "Raj", "raj@example.org", "Beta")
+        ), schema);
     }
 
     private void verifySanitizedAggregation(Dataset<Row> dataset) {
         assertArrayEquals(new String[]{"Transaction_Number", "Customer_Name", "items"}, dataset.schema().names());
-        assertArrayEquals(new String[]{"Item_Name", "Contribution_Amount_Net_Alt_Sales"},
+        assertArrayEquals(new String[]{"Item_Name", "Contribution_Amount__Net_Alt__Sales_"},
             getAggregatedFieldNames(dataset, "items"),
             "The fields in an aggregation are named after the sanitized columns they are built from.");
 

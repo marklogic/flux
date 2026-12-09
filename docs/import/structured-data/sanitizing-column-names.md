@@ -33,12 +33,11 @@ The `--column-name-strategy` option is available for the following commands:
 `--column-name-strategy` accepts the following values:
 
 - `none` (the default) - column names are left unchanged, preserving existing behavior.
-- `simple` - first, Western European Latin letters are folded to their closest ASCII letter(s) - e.g. `é` becomes
-  `e`, `ö` becomes `o`, and `ß` becomes `ss` - see [Folding Western European letters](#folding-western-european-letters)
-  below for details. Then, any leading or trailing run of characters that is not an ASCII letter, digit, or
-  underscore is removed, and each remaining such run is replaced with a single underscore. Underscores in the
-  original column name are always preserved, as they may be meaningful. For example, `first. name` becomes
-  `first_name`, ` name ` becomes `name`, `_id` and `a__b` are unchanged, and `prénom` becomes `prenom`.
+- `simple` - unquoted column names are sanitized for use as [TDE](tde-generation.md) column names, default XPath
+  expressions, and XML element names.
+  Each character of the name is checked individually - see [Character rules](#character-rules) below. For
+  example, `First/Last Name` becomes `First_Last_Name`, `1stPlace` becomes `_1stPlace`, `Amount (Net. Sales)`
+  becomes `Amount__Net__Sales_`, `email@domain` becomes `email_domain`, `area²` becomes `area_`, and `prénom` is unchanged.
 
 For example, to sanitize column names when importing a CSV file:
 
@@ -66,26 +65,75 @@ bin\flux import-delimited-files ^
 A column named `single'quote` becomes `single_quote`, and a column named `has/slash` becomes `has_slash`, in the
 resulting documents.
 
-## Folding Western European letters
+## Character rules
 
-Before replacing unsupported characters with underscores, the `simple` strategy folds Western European Latin
-letters to their closest ASCII letter(s):
+The `simple` strategy checks each character of a column name in turn and never removes a character. Characters
+are classified by their Unicode 8.0 general category:
 
-- Accented letters are folded to their base letter, regardless of whether the source text represents them as a
-  single precomposed character or as a base letter plus a combining accent - e.g. `é`, `ö`, `ü`, `ñ`, and `ç` become
-  `e`, `o`, `u`, `n`, and `c` respectively.
-- A small set of Latin letters that don't have a single-letter ASCII equivalent are mapped explicitly: `æ` becomes
-  `ae`, `œ` becomes `oe`, `ß` becomes `ss`, `ø` becomes `o`, `ð` becomes `d`, and `þ` becomes `th` (each with the
-  corresponding uppercase mapping, e.g. `Æ` becomes `AE`). Accented forms of these letters, such as `ǿ` and `ǽ`,
-  fold the same way, e.g. `ǿ` becomes `o` and `ǽ` becomes `ae`.
+| Character | First character of the name | Any other position |
+|---|---|---|
+| Letter, in any script - e.g. `a`, `é`, `ß`, `名` | Kept | Kept |
+| Underscore (`_`) | Kept | Kept |
+| Decimal digit - e.g. `1`, `١` | Kept, with `_` added in front | Kept |
+| Other compatible number - e.g. `Ⅻ`, `₂`, `⁴` | Replaced with `_` | Kept |
+| A letter or number rejected by MarkLogic TDE name or XPath/XML-name validation - e.g. `µ`, `²`, `½`, `①`, or U+0958 | Replaced with `_` | Replaced with `_` |
+| Any other character - e.g. a space, punctuation, a symbol such as `$`, `#`, or `@`, or a combining accent | Replaced with `_` | Replaced with `_` |
+| A character outside the Basic Multilingual Plane, such as an emoji, or a character added to Unicode after version 8.0 | Replaced with `_` | Replaced with `_` |
 
-This folding is language-neutral, not a language-specific spelling convention. For example, German text
-conventionally spells `ö` as `oe` and `ß` as `ss` when ASCII-only text is required, but Flux always folds `ö` to
-`o`; only `ß` happens to match the German convention. A column named `Müller` becomes `Muller`, and a column named
-`straße` becomes `strasse`.
+Four characters whose category changed after Unicode 8.0 - U+1885, U+1886, U+1CF2, and U+1CF3 - are classified as
+they were in Unicode 8.0.
 
-Any character without an ASCII equivalent - including characters from non-Latin scripts - is not folded and is
-instead replaced with an underscore, along with any other unsupported characters, as described above.
+The compatibility exceptions take precedence over the general letter/number rules. They cover 186 BMP characters
+identified against MarkLogic 12.2: 121 characters rejected in default XPath/XML names, and 65 letters rejected as TDE
+column names. Valid international names are preserved rather than converted to ASCII.
+
+| Source name | Sanitized field and TDE column name | Default `val` for JSON documents | Default `val` for namespaced XML documents |
+|---|---|---|---|
+| `area²` | `area_` | `area_` | `ns1:area_` |
+| `x½` | `x_` | `x_` | `ns1:x_` |
+| `a①` | `a_` | `a_` | `ns1:a_` |
+| `µg` (micro sign) | `_g` | `_g` | `ns1:_g` |
+| `aक़b` (U+0958) | `a_b` | `a_b` | `ns1:a_b` |
+| `prénom` | `prénom` | `prénom` | `ns1:prénom` |
+| `名前` | `名前` | `名前` | `ns1:名前` |
+| `H₂O` | `H₂O` | `H₂O` | `ns1:H₂O` |
+
+These expressions apply to either JSON-format or XML-format TDE templates. For XML documents without a namespace,
+the default `val` has no `ns1:` prefix. A deliberate `--tde-column-val` override is still supported and must reference
+the sanitized name; for example, `--tde-column-val "area_=node('area_')"` for JSON documents.
+
+Each replaced character becomes one underscore: runs of replaced characters are not collapsed, and leading and
+trailing characters are replaced rather than removed. For example, ` padded ` becomes `_padded_`,
+`Contribution %` becomes `Contribution__`, `(1) Total` becomes `_1__Total`, and `$price` becomes `_price`.
+
+Letters are not converted to ASCII and letter case is not changed, so `prénom`, `straße`, and `名前` are unchanged.
+Unicode normalization is not applied: an accented letter stored as a single character, such as `é`, is kept, but
+the same letter stored as `e` followed by a combining accent becomes `e_`. Two column names that look the same can
+therefore produce different names.
+
+A column name of at least three characters that starts and ends with a double quote and has no other double
+quote - for example, `"Mixed Name"` - is a quoted name and is left unchanged, including its quotes.
+
+Applying the `simple` strategy to a name that it has already produced leaves that name unchanged.
+
+## Validation before import
+
+For unquoted names, Flux rejects the schema if a sanitized name is empty, exceeds 128 characters, or duplicates
+another sanitized name in a case-insensitive comparison. These checks also apply when TDE generation is not enabled,
+and do not depend on Spark's case-sensitivity setting. Names are not truncated or automatically suffixed.
+
+| Source names | Result |
+|---|---|
+| `area²` and `area³` | Rejected: both become `area_`. |
+| `Name` and `name` | Rejected: the final names differ only by case. |
+| Two identical unquoted names | Rejected: the final names are duplicates. |
+| 128 letters | Accepted, provided the resulting name is otherwise valid and unique. |
+| 129 letters | Rejected: the final name exceeds 128 characters. |
+| A digit followed by 127 letters | Rejected: adding the leading `_` makes the result 129 characters. |
+
+The length is measured after replacement, in characters rather than bytes. Because sanitization happens before
+`--drop`, dropping an offending column does not avoid these errors. Rename it in the source instead, for example
+using SQL `AS` with `import-jdbc`. Quoted names retain their existing behavior; these checks do not validate them.
 
 ## Combining with other features
 
@@ -93,11 +141,14 @@ Column name sanitization is applied first, before [`--where`](filtering-data.md)
 and [`--group-by` / `--aggregate` / `--aggregate-order-by`](aggregating-rows.md). Every other option therefore sees
 the sanitized column names:
 
-- A `--where` expression should reference the sanitized column names. As those names contain no special characters,
-  they do not need to be wrapped in backticks.
+- A `--where` expression should reference the sanitized column names. A sanitized name that contains only ASCII
+  letters, digits, and underscores - such as `Item_Name` or `_1stPlace` - can be used as-is. Any other sanitized
+  name - such as `prénom` or `"Mixed Name"` - must be wrapped in backticks; see
+  [column names with special characters](filtering-data.md#column-names-with-special-characters).
 - `--group-by`, `--aggregate`, `--aggregate-order-by`, and `--drop` can reference a column by either its sanitized
   name or its original name, including in a path to a field in a struct column. The sanitized name is useful when the
   original name contains a character that is part of the syntax of these options, such as a comma or an equals sign.
+  A quoted name is left unchanged, so if it contains a comma or an equals sign, use the Flux API instead.
 - The fields within a column produced by `--aggregate` are named after the sanitized columns they are built from.
 - The name of an aggregation that you define via `--aggregate` is used as given and is not sanitized.
 - Features that operate on the final set of documents - such as `--uri-template` and
@@ -114,7 +165,7 @@ For example, given a source with columns named `Transaction Number`, `Item Name`
     --column-name-strategy simple \
     --where "Item_Name = 'Widget'" \
     --group-by Transaction_Number \
-    --aggregate "items=Item_Name,Amount_Net_Sales" \
+    --aggregate "items=Item_Name,Amount__Net__Sales_" \
     --uri-template "/transaction/{Transaction_Number}.json" \
     --connection-string "flux-example-user:password@localhost:8004" \
     --permissions flux-example-role,read,flux-example-role,update
@@ -127,7 +178,7 @@ bin\flux import-delimited-files ^
     --column-name-strategy simple ^
     --where "Item_Name = 'Widget'" ^
     --group-by Transaction_Number ^
-    --aggregate "items=Item_Name,Amount_Net_Sales" ^
+    --aggregate "items=Item_Name,Amount__Net__Sales_" ^
     --uri-template "/transaction/{Transaction_Number}.json" ^
     --connection-string "flux-example-user:password@localhost:8004" ^
     --permissions flux-example-role,read,flux-example-role,update
@@ -140,24 +191,9 @@ bin\flux import-delimited-files ^
 - Only the top-level column names in the data source are sanitized. Field names nested inside a struct or array
   column in the data source - which can occur with Avro, ORC, and Parquet files - are not modified. Using
   `--group-by` on such a field therefore produces a column with the name of that field as-is.
-- The `simple` strategy only preserves ASCII letters, digits, and underscores, after first folding Western European
-  Latin letters as described above. Characters with no ASCII equivalent, including non-Latin scripts, are replaced,
-  so a column name consisting entirely of such characters sanitizes to an empty name and results in an error.
-- Because leading and trailing unsupported characters are removed, a column such as ` id ` becomes `id`. If the
-  source also has a column named `id`, the two names collide and Flux raises an error.
-- The `simple` strategy does not guarantee that a resulting name is a valid XML element name. For example, a column
-  name of `123abc` sanitizes to `123abc`, which is not a valid XML element name because it starts with a digit. If
-  you are generating XML documents, ensure your source column names will not sanitize to a name starting with a
-  digit.
-- The `simple` strategy also does not guarantee that a resulting name is a valid
-  [TDE](tde-generation.md) column name. MarkLogic requires a TDE column name to comply with the naming rules for SQL
-  identifiers, so a sanitized name that starts with a digit, or that is very long, can still be rejected when the
-  template is loaded.
-- Column names are matched regardless of letter case by default. If two sanitized names differ only by case - for
-  example, `Item Name` and `item_name` become `Item_Name` and `item_name` - then `--group-by` fails because the two
-  columns cannot be told apart. Rename one of the columns in the data source.
-- If the `simple` strategy would produce an empty column name (for example, a column named `...`) or would produce
-  the same name for two different columns (a collision), Flux raises an error rather than writing documents with
-  ambiguous or missing field names. Because column names are sanitized first, using `--drop` to remove an offending
-  column does not avoid the error. Rename the offending columns in the data source instead - for example, via the
-  SQL `AS` keyword when using `import-jdbc`.
+- Quoted names, such as `"Mixed Name"`, are still left unchanged. They cannot be used as XML element names, and
+  their default TDE `val` is a string literal instead of a path to the data. Quoted-name handling is outside the
+  unquoted-name compatibility and validation rules described above.
+- Sanitization does not validate custom XPath expressions, TDE schema/view names, synthetic incremental-write
+  columns, or other TDE settings. The server still validates the generated template when it is loaded.
+- SQL reserved words, such as `select`, are not changed.
