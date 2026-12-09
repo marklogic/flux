@@ -346,9 +346,9 @@ class ImportDelimitedFilesTest extends AbstractTest {
             "--column-name-strategy", "simple",
             "--where", "Customer_Name = 'Jane'",
             "--group-by", "Transaction_Number",
-            "--aggregate", "items=Item_Name,Contribution_Amount_Net_Alt_Sales",
+            "--aggregate", "items=Item_Name,Contribution_Amount__Net_Alt__Sales_",
             "--aggregate-order-by", "items=Item_Name:desc",
-            "--drop", "Contribution",
+            "--drop", "Contribution__",
             "--connection-string", makeConnectionString(),
             "--permissions", DEFAULT_PERMISSIONS,
             "--collections", "sanitized-columns",
@@ -364,7 +364,7 @@ class ImportDelimitedFilesTest extends AbstractTest {
         assertEquals(2, items.size());
         assertEquals("Widget", items.get(0).get("Item_Name").asText(), "Column names are sanitized first, so " +
             "the fields in an aggregation should have sanitized names as well; doc: " + doc);
-        assertEquals(12.5, items.get(0).get("Contribution_Amount_Net_Alt_Sales").asDouble());
+        assertEquals(12.5, items.get(0).get("Contribution_Amount__Net_Alt__Sales_").asDouble());
         assertEquals("Gadget", items.get(1).get("Item_Name").asText());
     }
 

@@ -231,7 +231,7 @@ bin\flux import-delimited-files ^
 {% endtabs %}
 
 The fields in each document, including those in an aggregated array, keep the names of the columns they were built
-from. To instead produce names free of special characters, see [Sanitizing column names](sanitizing-column-names.md).
+from. To instead produce names that follow SQL naming rules, see [Sanitizing column names](sanitizing-column-names.md).
 
 A column name is matched regardless of letter case, unless Spark has been configured to be case-sensitive. The column
 is always written under its name in the data source, so an option such as `--uri-template` must use that name.
@@ -243,5 +243,6 @@ A few characters cannot be used because they are part of the syntax of these opt
 
 For a JDBC source, you can use the SQL `AS` keyword in your query to alias such a column to a different name. For any
 source, you can use `--column-name-strategy simple` and then reference the column by its
-[sanitized name](sanitizing-column-names.md). These restrictions do not apply when using the Flux API, as column names
-are passed as separate arguments.
+[sanitized name](sanitizing-column-names.md). A sanitized name never contains a comma, an equals sign, or a colon,
+unless it is a quoted name such as `"a,b"`, which is left unchanged. These restrictions do not apply when using the
+Flux API, as column names are passed as separate arguments.
