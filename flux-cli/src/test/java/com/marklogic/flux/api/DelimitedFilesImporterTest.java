@@ -84,7 +84,7 @@ class DelimitedFilesImporterTest extends AbstractTest {
         assertEquals(2, items.size());
         assertEquals("Gadget", items.get(0).get("Item_Name").asText(), "A column can be referenced by its original " +
             "name, but the names in the document should be sanitized; doc: " + doc);
-        assertEquals(18.75, items.get(0).get("Contribution_Amount_Net_Alt_Sales").asDouble());
+        assertEquals(18.75, items.get(0).get("Contribution_Amount__Net_Alt__Sales_").asDouble());
     }
 
     @Test
