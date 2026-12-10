@@ -172,7 +172,8 @@ Set `--azure-storage-type DATA_LAKE` and provide either `--azure-shared-key` for
 or `--azure-sas-token` for [SAS authentication](https://docs.microsoft.com/en-us/azure/storage/common/storage-sas-overview).
 For SAS-only access, omit `--azure-shared-key` and use a SAS that permits writing to the destination.
 If you supply both options, Flux uses the shared key.
-Omit the value after either credential option to enter it at a masked prompt.
+As of Flux 2.1.2, both credential options support masked interactive input: omit the value after either option to enter
+it at a masked prompt.
 
 {% tabs log %}
 {% tab log Unix %}
