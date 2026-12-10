@@ -262,6 +262,7 @@ bin\flux import-files ^
 Set `--azure-storage-type DATA_LAKE` and provide either `--azure-shared-key` for
 [shared key authentication](https://docs.microsoft.com/en-us/azure/storage/common/storage-account-keys-manage)
 or `--azure-sas-token` for [SAS authentication](https://docs.microsoft.com/en-us/azure/storage/common/storage-sas-overview).
+If you supply both options, Flux uses the shared key.
 As of Flux 2.1.2, both credential options support masked interactive input: omit the value after either option to enter
 it at a masked prompt.
 
