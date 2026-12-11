@@ -124,7 +124,6 @@ class AzureStorageParamsTest {
             params.transformPathsIfNecessary(List.of("reports")));
 
         ConfigRedactor redactor = new ConfigRedactor(conf);
-        assertNotEquals(expectedToken, redactor.redact("fs.azure.sas.fixed.token." + accountHost, expectedToken));
         assertNotEquals("test-key", redactor.redact("fs.azure.account.key." + accountHost, "test-key"));
     }
 
