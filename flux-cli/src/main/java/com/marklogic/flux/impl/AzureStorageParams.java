@@ -93,9 +93,6 @@ public class AzureStorageParams implements AzureStorageOptions {
         }
 
         String token = sasToken == null ? "" : sasToken.trim();
-        if (token.startsWith("?")) {
-            token = token.substring(1);
-        }
         if (!OptionsUtil.hasText(token)) {
             throw new IllegalArgumentException("Either shared key or SAS token must be provided for Azure Data Lake Storage.");
         }

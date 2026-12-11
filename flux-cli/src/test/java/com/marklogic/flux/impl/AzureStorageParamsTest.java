@@ -104,7 +104,7 @@ class AzureStorageParamsTest {
     @ParameterizedTest
     @ValueSource(strings = {
         "sv=2023-11-03&ss=b&srt=co&sp=rl&sig=account%2Bsignature",
-        "?sv=2023-11-03&sr=c&sp=rl&skoid=test&sig=delegation%2Bsignature"
+        "sv=2023-11-03&sr=c&sp=rl&skoid=test&sig=delegation%2Bsignature"
     })
     void dataLakeStorageWithSasToken(String token) throws Exception {
         options.azureStorage(azure -> azure.storageAccount("teststorage")
@@ -116,9 +116,8 @@ class AzureStorageParamsTest {
 
         String accountHost = "teststorage.dfs.core.windows.net";
         assertNull(conf.get("fs.azure.account.key." + accountHost));
-        String expectedToken = token.startsWith("?") ? token.substring(1) : token;
         AbfsConfiguration abfs = new AbfsConfiguration(conf, accountHost);
-        assertEquals(expectedToken, abfs.getSASTokenProvider()
+        assertEquals(token, abfs.getSASTokenProvider()
             .getSASToken(accountHost, "testcontainer", "/reports", "list"));
         assertEquals(List.of("abfss://testcontainer@teststorage.dfs.core.windows.net/reports"),
             params.transformPathsIfNecessary(List.of("reports")));
@@ -142,7 +141,7 @@ class AzureStorageParamsTest {
 
     @ParameterizedTest
     @NullAndEmptySource
-    @ValueSource(strings = {" ", "?"})
+    @ValueSource(strings = {" "})
     void dataLakeStorageWithoutUsableCredentials(String token) {
         options.azureStorage(azure -> azure.storageAccount("teststorage")
             .storageType(AzureStorageType.DATA_LAKE)
