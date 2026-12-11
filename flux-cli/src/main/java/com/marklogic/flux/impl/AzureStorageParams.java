@@ -8,7 +8,10 @@ import com.marklogic.flux.api.AzureStorageType;
 import org.apache.hadoop.conf.Configuration;
 import picocli.CommandLine;
 
+import java.util.Collection;
 import java.util.List;
+
+import static org.apache.hadoop.fs.CommonConfigurationKeysPublic.HADOOP_SECURITY_SENSITIVE_CONFIG_KEYS;
 
 public class AzureStorageParams implements AzureStorageOptions {
 
@@ -100,6 +103,13 @@ public class AzureStorageParams implements AzureStorageOptions {
         // ABFS uses its built-in fixed-token provider when no custom provider is configured.
         conf.set(authTypeKey, "SAS");
         conf.set("fs.azure.sas.fixed.token." + accountHost, token);
+
+        final String tokenKeyPattern = "^fs\\.azure\\.sas\\.fixed\\.token(?:\\..*)?$";
+        Collection<String> sensitiveKeys = conf.getTrimmedStringCollection(HADOOP_SECURITY_SENSITIVE_CONFIG_KEYS);
+        if (!sensitiveKeys.contains(tokenKeyPattern)) {
+            sensitiveKeys.add(tokenKeyPattern);
+            conf.set(HADOOP_SECURITY_SENSITIVE_CONFIG_KEYS, String.join(",", sensitiveKeys));
+        }
     }
 
     /**
