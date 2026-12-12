@@ -97,6 +97,11 @@ subprojects {
        details.because "Forces Janino to ${janinoVersion} to address CVE-2023-33546."
      }
 
+     if (details.requested.group.equals("com.google.guava") && details.requested.name.equals("guava")) {
+       details.useVersion "${guavaVersion}"
+       details.because "Forces Guava to ${guavaVersion} to remediate Guava 32.0.0-jre vulnerabilities per MLE-35077."
+     }
+
      if (details.requested.group.equals("org.bouncycastle")) {
        details.useVersion "${bouncyCastleVersion}"
        details.because "Forces Bouncy Castle to ${bouncyCastleVersion} to remediate MLE-35076."
