@@ -147,6 +147,11 @@ bin\flux import-files ^
 {% endtab %}
 {% endtabs %}
 
+If you are using temporary AWS credentials, such as those of an AWS SSO session or an assumed role, Flux 2.2.0 and
+later include the session token automatically. With earlier versions, you must also specify `--s3-session-token`.
+Temporary credentials are read once when Flux starts, so a job that runs longer than their lifetime will fail to
+access S3 once they expire.
+
 **Explicit credentials** - You can explicitly define your AWS credentials via `--s3-access-key-id` and
 `--s3-secret-access-key`. To avoid typing these in plaintext, you may want to store these in a file and reference
 the file via an options file. See [Common Options](../../common-options.md) for more information on how to use
