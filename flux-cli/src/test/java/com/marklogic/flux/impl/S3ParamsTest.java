@@ -32,6 +32,7 @@ class S3ParamsTest {
     void clearFakeAwsCredentials() {
         System.clearProperty("aws.accessKeyId");
         System.clearProperty("aws.secretAccessKey");
+        System.clearProperty("aws.sessionToken");
     }
 
     @Test
@@ -215,6 +216,37 @@ class S3ParamsTest {
         params.addToHadoopConfiguration(config);
         assertNotNull(config.get("fs.s3a.access.key"), "Global access key should be set when no bucket");
         assertNotNull(config.get("fs.s3a.secret.key"), "Global secret key should be set when no bucket");
+        assertNull(config.get("fs.s3a.session.token"), "The credentials have no session token, so none should be set.");
+    }
+
+    @Test
+    void addCredentialsIncludesSessionTokenOfTemporaryCredentials() {
+        System.setProperty("aws.sessionToken", "fakeSessionToken");
+        params.setAddCredentials(true);
+
+        Configuration config = new Configuration();
+        params.addToHadoopConfiguration(config);
+        assertEquals("fakeAccessKeyId", config.get("fs.s3a.access.key"));
+        assertEquals("fakeSecretKey", config.get("fs.s3a.secret.key"));
+        assertEquals("fakeSessionToken", config.get("fs.s3a.session.token"), "Temporary credentials are rejected by " +
+            "AWS when the session token is missing, so it must be passed along with the access key and secret key.");
+
+        config = new Configuration();
+        params.addToHadoopConfiguration(config, "my-bucket");
+        assertEquals("fakeSessionToken", config.get("fs.s3a.bucket.my-bucket.session.token"));
+        assertNull(config.get("fs.s3a.session.token"), "Global token should not be set when bucket is provided");
+    }
+
+    @Test
+    void explicitSessionTokenOverridesTokenFromAddCredentials() {
+        System.setProperty("aws.sessionToken", "fakeSessionToken");
+        params.setAddCredentials(true);
+        params.setSessionToken("explicit-token");
+
+        Configuration config = new Configuration();
+        params.addToHadoopConfiguration(config);
+        assertEquals("explicit-token", config.get("fs.s3a.session.token"), "An explicit option is applied after " +
+            "the retrieved credentials, as is already the case for the access key ID and secret key.");
     }
 
     @Test
