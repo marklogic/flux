@@ -96,6 +96,11 @@ subprojects {
        details.useVersion "${janinoVersion}"
        details.because "Forces Janino to ${janinoVersion} to address CVE-2023-33546."
      }
+
+     if (details.requested.group.equals("org.bouncycastle")) {
+       details.useVersion "${bouncyCastleVersion}"
+       details.because "Forces Bouncy Castle to ${bouncyCastleVersion} to remediate MLE-35076."
+     }
    }
  }
 
