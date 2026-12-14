@@ -3,7 +3,7 @@
 def publishGradleHome = null
 
 pipeline {
-  agent { label 'ml-r8-clt03' }
+  agent { label 'ml-r8-clt04' }
 
   options {
     checkoutToSubdirectory 'flux'
@@ -43,28 +43,34 @@ gradle.taskGraph.whenReady { graph ->
   def user = System.getenv('ORG_GRADLE_PROJECT_mavenUser')
   def password = System.getenv('ORG_GRADLE_PROJECT_mavenPassword')
   def testVersion = System.getenv('TEST_VERSION')
-  def expectedPath = ':flux-cli:publishMainJavaPublicationToMavenRepository'
+  def expectedPaths = [
+    ':flux-cli:publishMainJavaPublicationToMavenRepository',
+    ':flux-embedding-model-azure-open-ai:publishMainJavaPublicationToMavenRepository',
+    ':flux-embedding-model-minilm:publishMainJavaPublicationToMavenRepository',
+    ':flux-embedding-model-ollama:publishMainJavaPublicationToMavenRepository'
+  ]
   def publishTasks = graph.allTasks.findAll {
     it instanceof PublishToMavenRepository
   }
+  def actualPaths = publishTasks.collect { it.path }.sort()
 
   if (!url || !user || !password || !testVersion) {
     throw new GradleException('Publishing URL, credentials or test version is missing')
   }
-  if (publishTasks.size() != 1 || publishTasks[0].path != expectedPath) {
-    throw new GradleException("Unexpected Maven publish tasks: ${publishTasks*.path}")
+  if (actualPaths != expectedPaths.sort()) {
+    throw new GradleException("Unexpected Maven publish tasks: ${actualPaths}")
   }
 
-  def task = publishTasks[0]
-  def repository = task.repository
-  if (repository.url.toString().replaceAll('/+$', '') != url.replaceAll('/+$', '') ||
-      repository.credentials.username != user ||
-      repository.credentials.password != password ||
-      task.publication.version != testVersion) {
-    throw new GradleException("Publishing configuration mismatch: ${task.path}")
+  publishTasks.each { task ->
+    def repository = task.repository
+    if (repository.url.toString().replaceAll('/+$', '') != url.replaceAll('/+$', '') ||
+        repository.credentials.username != user ||
+        repository.credentials.password != password ||
+        task.publication.version != testVersion) {
+      throw new GradleException("Publishing configuration mismatch: ${task.path}")
+    }
+    println "Verified publishing configuration: ${task.path}"
   }
-
-  println "Verified publishing configuration: ${task.path}"
 }
 '''
 
