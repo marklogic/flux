@@ -1,0 +1,120 @@
+@Library('shared-libraries') _
+
+def publishGradleHome = null
+
+pipeline {
+  agent { label 'ml-r8-clt03' }
+
+  options {
+    checkoutToSubdirectory 'flux'
+  }
+
+  parameters {
+    booleanParam(
+      name: 'CONFIRM_TEST_PUBLISH',
+      defaultValue: false,
+      description: 'Publish a uniquely versioned Flux API test snapshot'
+    )
+  }
+
+  environment {
+    JAVA_HOME_DIR = '/home/builder/java/jdk-17.0.2'
+  }
+
+  stages {
+    stage('Publish API test snapshot') {
+      steps {
+        script {
+          if (!params.CONFIRM_TEST_PUBLISH) {
+            error('Select CONFIRM_TEST_PUBLISH to publish the test snapshot.')
+          }
+
+          publishGradleHome = sh(
+            script: 'mktemp -d "$WORKSPACE/gradle-publish-XXXXXXXXXX"',
+            returnStdout: true
+          ).trim()
+        }
+
+        writeFile file: 'check-test-publish.gradle', text: '''
+import org.gradle.api.publish.maven.tasks.PublishToMavenRepository
+
+gradle.taskGraph.whenReady { graph ->
+  def url = System.getenv('ORG_GRADLE_PROJECT_publishUrl')
+  def user = System.getenv('ORG_GRADLE_PROJECT_mavenUser')
+  def password = System.getenv('ORG_GRADLE_PROJECT_mavenPassword')
+  def testVersion = System.getenv('TEST_VERSION')
+  def expectedPath = ':flux-cli:publishMainJavaPublicationToMavenRepository'
+  def publishTasks = graph.allTasks.findAll {
+    it instanceof PublishToMavenRepository
+  }
+
+  if (!url || !user || !password || !testVersion) {
+    throw new GradleException('Publishing URL, credentials or test version is missing')
+  }
+  if (publishTasks.size() != 1 || publishTasks[0].path != expectedPath) {
+    throw new GradleException("Unexpected Maven publish tasks: ${publishTasks*.path}")
+  }
+
+  def task = publishTasks[0]
+  def repository = task.repository
+  if (repository.url.toString().replaceAll('/+$', '') != url.replaceAll('/+$', '') ||
+      repository.credentials.username != user ||
+      repository.credentials.password != password ||
+      task.publication.version != testVersion) {
+    throw new GradleException("Publishing configuration mismatch: ${task.path}")
+  }
+
+  println "Verified publishing configuration: ${task.path}"
+}
+'''
+
+        withEnv(["GRADLE_USER_HOME=${publishGradleHome}"]) {
+          withCredentials([usernamePassword(
+            credentialsId: 'ml-maven-artifactory-publish',
+            usernameVariable: 'ORG_GRADLE_PROJECT_mavenUser',
+            passwordVariable: 'ORG_GRADLE_PROJECT_mavenPassword'
+          )]) {
+            dir('flux') {
+              sh label: 'publish Flux API test snapshot', script: '''#!/bin/bash
+                set -e
+                set +x
+
+                : "${ORG_GRADLE_PROJECT_publishUrl:?Global publish URL is missing}"
+                : "${ORG_GRADLE_PROJECT_mavenUser:?Maven username is missing}"
+                : "${ORG_GRADLE_PROJECT_mavenPassword:?Maven password is missing}"
+
+                export JAVA_HOME="$JAVA_HOME_DIR"
+                export PATH="$JAVA_HOME/bin:$PATH"
+                TEST_VERSION="0.0.0-jenkins-test-$(cat /proc/sys/kernel/random/uuid)-SNAPSHOT"
+                export TEST_VERSION
+                echo "Test version: $TEST_VERSION"
+
+                ./gradlew clean
+                ./gradlew -I "$WORKSPACE/check-test-publish.gradle" \
+                  -Pversion="$TEST_VERSION" \
+                  publish
+              '''
+            }
+          }
+        }
+      }
+
+      post {
+        always {
+          script {
+            if (publishGradleHome) {
+              withEnv(["PUBLISH_GRADLE_HOME=${publishGradleHome}"]) {
+                sh '''#!/bin/bash
+                  set -e
+                  rm -rf -- "$PUBLISH_GRADLE_HOME"
+                  test ! -e "$PUBLISH_GRADLE_HOME"
+                  echo "Temporary Gradle home removed"
+                '''
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
