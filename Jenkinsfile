@@ -1,5 +1,7 @@
 @Library('shared-libraries') _
 
+def publishGradleHome = null
+
 def runtests(){
   cleanupDocker()
 
@@ -86,15 +88,49 @@ pipeline{
         branch 'develop'
       }
       steps{
-        sh label:'publishApi', script: '''#!/bin/bash
-          export JAVA_HOME=`eval echo "$JAVA_HOME_DIR"`;
-          export GRADLE_USER_HOME=$WORKSPACE/$GRADLE_DIR
-          export PATH=$JAVA_HOME/bin:$GRADLE_USER_HOME:$PATH;
-          ./gradlew clean;
-          cp ~/.gradle/gradle.properties $GRADLE_USER_HOME/gradle.properties;
-          cd $WORKSPACE/flux;
-          ./gradlew publish
-        '''
+        script {
+          publishGradleHome = sh(
+            script: 'mktemp -d "$WORKSPACE/gradle-publish-${BUILD_NUMBER}-XXXXXX"',
+            returnStdout: true
+          ).trim()
+          withEnv(["GRADLE_USER_HOME=${publishGradleHome}"]) {
+            withCredentials([usernamePassword(
+              credentialsId: 'ml-maven-artifactory-publish',
+              usernameVariable: 'ORG_GRADLE_PROJECT_mavenUser',
+              passwordVariable: 'ORG_GRADLE_PROJECT_mavenPassword'
+            )]) {
+              sh label:'publishApi', script: '''#!/bin/bash
+                set -e
+                set +x
+                : "${ORG_GRADLE_PROJECT_publishUrl:?Global publish URL is missing}"
+                : "${ORG_GRADLE_PROJECT_mavenUser:?Maven username is missing}"
+                : "${ORG_GRADLE_PROJECT_mavenPassword:?Maven password is missing}"
+
+                export JAVA_HOME=`eval echo "$JAVA_HOME_DIR"`
+                export PATH=$JAVA_HOME/bin:$GRADLE_USER_HOME:$PATH
+                cd $WORKSPACE/flux
+                ./gradlew clean
+                ./gradlew publish
+              '''
+            }
+          }
+        }
+      }
+      post {
+        always {
+          script {
+            if (publishGradleHome) {
+              withEnv(["PUBLISH_GRADLE_HOME=${publishGradleHome}"]) {
+                sh '''#!/bin/bash
+                  set -e
+                  rm -rf -- "$PUBLISH_GRADLE_HOME"
+                  test ! -e "$PUBLISH_GRADLE_HOME"
+                  echo "Temporary Gradle home removed"
+                '''
+              }
+            }
+          }
+        }
       }
     }
 
