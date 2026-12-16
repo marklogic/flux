@@ -8,10 +8,7 @@ import com.marklogic.flux.api.AzureStorageType;
 import org.apache.hadoop.conf.Configuration;
 import picocli.CommandLine;
 
-import java.util.Collection;
 import java.util.List;
-
-import static org.apache.hadoop.fs.CommonConfigurationKeysPublic.HADOOP_SECURITY_SENSITIVE_CONFIG_KEYS;
 
 public class AzureStorageParams implements AzureStorageOptions {
 
@@ -70,7 +67,7 @@ public class AzureStorageParams implements AzureStorageOptions {
 
     private void configureBlobStorage(Configuration conf) {
         if (OptionsUtil.hasText(accessKey)) {
-            conf.set(String.format("fs.azure.account.key.%s.blob.core.windows.net", storageAccount), accessKey);
+            HadoopCredentials.set(conf, String.format("fs.azure.account.key.%s.blob.core.windows.net", storageAccount), accessKey);
             // Hadoop's namespace auto-detection can misidentify a Blob account as HNS; a --spark-conf value still wins.
             conf.setIfUnset(String.format("fs.azure.account.hns.enabled.%s.blob.core.windows.net", storageAccount), "false");
         } else if (OptionsUtil.hasText(sasToken)) {
@@ -82,7 +79,7 @@ public class AzureStorageParams implements AzureStorageOptions {
 
     private void configureBlobStorageWithSasToken(Configuration conf) {
         if (OptionsUtil.hasText(containerName)) {
-            conf.set(String.format("fs.azure.sas.%s.%s.blob.core.windows.net", containerName, storageAccount), sasToken);
+            HadoopCredentials.set(conf, String.format("fs.azure.sas.%s.%s.blob.core.windows.net", containerName, storageAccount), sasToken);
         } else {
             throw new IllegalArgumentException("Container name must be provided when using SAS token for Azure Blob Storage.");
         }
@@ -93,7 +90,7 @@ public class AzureStorageParams implements AzureStorageOptions {
         final String authTypeKey = "fs.azure.account.auth.type." + accountHost;
         if (OptionsUtil.hasText(sharedKey)) {
             conf.set(authTypeKey, "SharedKey");
-            conf.set("fs.azure.account.key." + accountHost, sharedKey);
+            HadoopCredentials.set(conf, "fs.azure.account.key." + accountHost, sharedKey);
             return;
         }
 
@@ -104,14 +101,7 @@ public class AzureStorageParams implements AzureStorageOptions {
 
         // ABFS uses its built-in fixed-token provider when no custom provider is configured.
         conf.set(authTypeKey, "SAS");
-        conf.set("fs.azure.sas.fixed.token." + accountHost, token);
-
-        final String tokenKeyPattern = "^fs\\.azure\\.sas\\.fixed\\.token(?:\\..*)?$";
-        Collection<String> sensitiveKeys = conf.getTrimmedStringCollection(HADOOP_SECURITY_SENSITIVE_CONFIG_KEYS);
-        if (!sensitiveKeys.contains(tokenKeyPattern)) {
-            sensitiveKeys.add(tokenKeyPattern);
-            conf.set(HADOOP_SECURITY_SENSITIVE_CONFIG_KEYS, String.join(",", sensitiveKeys));
-        }
+        HadoopCredentials.set(conf, "fs.azure.sas.fixed.token." + accountHost, token);
     }
 
     /**

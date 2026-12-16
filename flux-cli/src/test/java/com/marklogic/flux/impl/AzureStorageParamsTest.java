@@ -80,6 +80,25 @@ class AzureStorageParamsTest {
     }
 
     @Test
+    void blobStorageCredentialsAreRedacted() {
+        final String sasKey = "fs.azure.sas.testcontainer.teststorage.blob.core.windows.net";
+        assertEquals("test-sas-token", new ConfigRedactor(conf).redact(sasKey, "test-sas-token"),
+            "Hadoop is not expected to redact a Blob Storage SAS token by default; if it now does, that is fine.");
+
+        options.azureStorage(azure -> azure
+            .storageAccount("teststorage")
+            .storageType(AzureStorageType.BLOB)
+            .containerName("testcontainer")
+            .sasToken("test-sas-token"));
+        params.addToHadoopConfiguration(conf);
+
+        ConfigRedactor redactor = new ConfigRedactor(conf);
+        assertNotEquals("test-sas-token", redactor.redact(sasKey, conf.get(sasKey)));
+        assertNotEquals("test-key", redactor.redact("fs.azure.account.key.teststorage.blob.core.windows.net", "test-key"));
+        assertEquals("false", redactor.redact("fs.azure.account.hns.enabled.teststorage.blob.core.windows.net", "false"));
+    }
+
+    @Test
     void blobStorageWithSasTokenMissingContainerName() {
         options.azureStorage(azure -> azure.storageAccount("teststorage")
             .storageType(AzureStorageType.BLOB)
