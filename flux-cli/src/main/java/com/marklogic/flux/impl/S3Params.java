@@ -6,6 +6,7 @@ package com.marklogic.flux.impl;
 import org.apache.hadoop.conf.Configuration;
 import picocli.CommandLine;
 import software.amazon.awssdk.auth.credentials.AwsCredentials;
+import software.amazon.awssdk.auth.credentials.AwsSessionCredentials;
 import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
 
 import java.net.URI;
@@ -126,6 +127,11 @@ public class S3Params {
                 AwsCredentials credentials = provider.resolveCredentials();
                 config.set(prefix + "access.key", credentials.accessKeyId());
                 HadoopCredentials.set(config, prefix + "secret.key", credentials.secretAccessKey());
+                // Temporary credentials - e.g. from AWS SSO, an assumed role, or AWS_SESSION_TOKEN - are rejected by
+                // AWS without their session token.
+                if (credentials instanceof AwsSessionCredentials sessionCredentials) {
+                    HadoopCredentials.set(config, prefix + "session.token", sessionCredentials.sessionToken());
+                }
             }
         }
 
