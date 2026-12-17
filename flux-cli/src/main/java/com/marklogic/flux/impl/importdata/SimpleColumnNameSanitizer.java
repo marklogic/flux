@@ -40,10 +40,6 @@ class SimpleColumnNameSanitizer implements ColumnNameSanitizer {
 
         for (int i = 0; i < columnNames.length; i++) {
             String originalName = columnNames[i];
-            if (isQuotedName(originalName)) {
-                newNames[i] = originalName;
-                continue;
-            }
             String newName = sanitizeColumnName(originalName);
             if (newName.isEmpty()) {
                 throw new FluxException(String.format(
@@ -75,6 +71,9 @@ class SimpleColumnNameSanitizer implements ColumnNameSanitizer {
     }
 
     private static String sanitizeColumnName(String name) {
+        if (name.length() >= 2 && name.startsWith("\"") && name.endsWith("\"")) {
+            name = name.substring(1, name.length() - 1);
+        }
         StringBuilder result = new StringBuilder(name.length() + 1);
         for (int offset = 0; offset < name.length(); ) {
             final int codePoint = name.codePointAt(offset);
@@ -97,11 +96,6 @@ class SimpleColumnNameSanitizer implements ColumnNameSanitizer {
             offset += Character.charCount(codePoint);
         }
         return result.toString();
-    }
-
-    private static boolean isQuotedName(String name) {
-        return name.length() >= 3 && name.charAt(0) == '"' && name.charAt(name.length() - 1) == '"'
-            && name.indexOf('"', 1) == name.length() - 1;
     }
 
     private static int unicode8Category(int codePoint) {

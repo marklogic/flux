@@ -21,7 +21,7 @@ class SimpleColumnNameSanitizerTest {
     private final ColumnNameSanitizer sanitizer = new SimpleColumnNameSanitizer();
 
     private static final Pattern VALID_NAME = Pattern.compile(
-        "^(?:\"[^\"]+\"|[\\p{L}\\u1885\\u1886_][\\p{L}\\p{N}\\u1885\\u1886_]*)$");
+        "^[\\p{L}\\u1885\\u1886_][\\p{L}\\p{N}\\u1885\\u1886_]*$");
 
     private void verify(String[] expected, String... columnNames) {
         assertArrayEquals(expected, sanitizer.sanitize(columnNames));
@@ -106,9 +106,8 @@ class SimpleColumnNameSanitizerTest {
             Arguments.of("#foo", "_foo"),
             Arguments.of("@foo", "_foo"),
             Arguments.of("a$#@9", "a___9"),
-            Arguments.of("\"Mixed Name\"", "\"Mixed Name\""),
-            Arguments.of("\"a\"b\"", "_a_b_"),
-            Arguments.of("\"\"", "__"),
+            Arguments.of("\"Mixed Name\"", "Mixed_Name"),
+            Arguments.of("\"a\"b\"", "a_b"),
             Arguments.of("a\uD83D\uDE00b", "a_b"),
             Arguments.of("\u00E9\u0661", "\u00E9\u0661"),
             Arguments.of("\u1885", "\u1885"),
@@ -160,7 +159,8 @@ class SimpleColumnNameSanitizerTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"Name,name,Name,name", "Item Name,item_name,Item_Name,item_name", "\u00C9tage,\u00E9tage,\u00C9tage,\u00E9tage"})
+    @CsvSource({"Name,name,Name,name", "Item Name,item_name,Item_Name,item_name", "\u00C9tage,\u00E9tage,\u00C9tage,\u00E9tage",
+        "\"Name\",\"name\",Name,name"})
     void caseInsensitiveCollisions(String first, String second, String firstResult, String secondResult) {
         FluxException ex = assertThrows(FluxException.class, () -> sanitizer.sanitize(new String[]{first, second}));
         assertEquals(("Unable to apply the 'SIMPLE' column name strategy; columns '%s' and '%s' sanitize to '%s' " +
@@ -197,11 +197,15 @@ class SimpleColumnNameSanitizerTest {
 
     @Test
     void quotedNames() {
-        verify(new String[]{"\"Mixed Name\"", "\"x\"", "\"a,b\""}, "\"Mixed Name\"", "\"x\"", "\"a,b\"");
-        verify(new String[]{"__", "___", "_a_b_", "_abc", "abc_"}, "\"\"", "\"\"\"", "\"a\"b\"", "\"abc", "abc\"");
-        String longQuotedName = "\"" + "a".repeat(129) + "\"";
-        verify(new String[]{"\"Name\"", "\"name\"", "\"area\u00B2\"", longQuotedName},
-            "\"Name\"", "\"name\"", "\"area\u00B2\"", longQuotedName);
+        verify(new String[]{"x", "a_b", "area_"}, "\"x\"", "\"a,b\"", "\"area\u00B2\"");
+        verify(new String[]{"__", "a_b", "_abc", "abc_"}, "\"\"\"\"", "\"a\"b\"", "\"abc", "abc\"");
+    }
+
+    @Test
+    void enclosingQuotesDoNotCountTowardsTheLengthLimit() {
+        verify(new String[]{"a".repeat(128)}, "\"" + "a".repeat(128) + "\"");
+        FluxException ex = assertThrows(FluxException.class, () -> sanitizer.sanitize(new String[]{"\"" + "a".repeat(129) + "\""}));
+        assertTrue(ex.getMessage().contains("129 characters, exceeding the maximum of 128."));
     }
 
     @Test
@@ -218,17 +222,25 @@ class SimpleColumnNameSanitizerTest {
             "both sanitize to '_1st'.", ex.getMessage());
     }
 
-    @Test
-    void identicalUnquotedNamesAreACollision() {
-        FluxException ex = assertThrows(FluxException.class, () -> sanitizer.sanitize(new String[]{"a b", "a b"}));
-        assertEquals("Unable to apply the 'SIMPLE' column name strategy; columns 'a b' and 'a b' " +
-            "both sanitize to 'a_b'.", ex.getMessage());
+    @ParameterizedTest
+    @CsvSource({"a b,a b,a_b", "\"x\",\"x\",x", "\"Mixed Name\",Mixed_Name,Mixed_Name"})
+    void duplicateFinalNamesAreACollision(String first, String second, String result) {
+        FluxException ex = assertThrows(FluxException.class, () -> sanitizer.sanitize(new String[]{first, second}));
+        assertEquals(("Unable to apply the 'SIMPLE' column name strategy; columns '%s' and '%s' " +
+            "both sanitize to '%s'.").formatted(first, second, result), ex.getMessage());
     }
 
     @Test
     void emptyColumnName() {
         FluxException ex = assertThrows(FluxException.class, () -> sanitizer.sanitize(new String[]{"", "id"}));
         assertEquals("Unable to apply the 'SIMPLE' column name strategy to column ''; the resulting column " +
+            "name is empty.", ex.getMessage());
+    }
+
+    @Test
+    void emptyQuotedColumnName() {
+        FluxException ex = assertThrows(FluxException.class, () -> sanitizer.sanitize(new String[]{"\"\""}));
+        assertEquals("Unable to apply the 'SIMPLE' column name strategy to column '\"\"'; the resulting column " +
             "name is empty.", ex.getMessage());
     }
 
@@ -247,6 +259,10 @@ class SimpleColumnNameSanitizerTest {
     }
 
     private void verifyValidAndIdempotent(String name) {
+        if ("\"\"".equals(name)) {
+            assertThrows(FluxException.class, () -> sanitizer.sanitize(new String[]{name}));
+            return;
+        }
         String result = sanitizer.sanitize(new String[]{name})[0];
         assertTrue(VALID_NAME.matcher(result).matches(), "Unexpected result for input: " + name.codePoints().boxed().toList() + "; result: " + result);
         assertEquals(result, sanitizer.sanitize(new String[]{result})[0]);

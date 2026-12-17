@@ -18,6 +18,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -43,8 +44,9 @@ class SimpleColumnNameStrategyTdeTest extends AbstractTest {
         try (DatabaseClient client = newDatabaseClient("flux-test-schemas")) {
             client.newDocumentManager().delete(
                 "/tde/junit/funky.json", "/tde/junit/naming_rules.json", "/tde/junit/naming_rules.xml",
-                "/tde/junit/naming_rules_api.json", "/tde/junit/unicode_names.json", "/tde/junit/special_names.json",
-                "/tde/junit/special_names.xml", "/tde/junit/quoted_names.json",
+                "/tde/junit/naming_rules_api.json", "/tde/junit/unicode_names.json", "/tde/junit/unicode_names.xml",
+                "/tde/junit/special_names.json",
+                "/tde/junit/special_names.xml", "/tde/junit/quoted_names.json", "/tde/junit/quoted_names.xml",
                 "/tde/junit/superscript_names.json", "/tde/junit/superscript_names.xml");
         }
     }
@@ -178,6 +180,46 @@ class SimpleColumnNameStrategyTdeTest extends AbstractTest {
         assertEquals("Suzuki", sqlRows.get(1).getString("名前"));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"json", "xml"})
+    void unicodeNamesInXmlDocuments(String templateType) {
+        run(
+            "import-delimited-files",
+            "--path", UNICODE_CSV,
+            "--column-name-strategy", "simple",
+            "--connection-string", makeConnectionString(),
+            "--permissions", DEFAULT_PERMISSIONS,
+            "--collections", "unicode-names-xml",
+            "--uri-template", "/tde-naming/unicode/{id}.xml",
+            "--xml-root-name", "row",
+            "--xml-namespace", "org:example",
+            "--abort-on-write-failure",
+            "--tde-schema", "junit",
+            "--tde-view", "unicode_names",
+            "--tde-document-type", templateType,
+            "--tde-permissions", TDE_PERMISSIONS,
+            "--tde-collections", "unicode-names-xml"
+        );
+
+        assertCollectionSize("unicode-names-xml", 2);
+        XmlNode doc = readXmlDocument("/tde-naming/unicode/1.xml");
+        doc.assertElementValue("/ex:row/ex:prénom", "Jane");
+        doc.assertElementValue("/ex:row/ex:名前", "Tanaka");
+        doc.assertElementValue("/ex:row/ex:é١", "x");
+
+        List<RowRecord> rows = queryView("unicode_names");
+        assertEquals(2, rows.size());
+        assertEquals("Jane", rows.get(0).getString("prénom"));
+        assertEquals("Raj", rows.get(1).getString("prénom"));
+        assertEquals("Tanaka", rows.get(0).getString("名前"));
+        assertEquals("y", rows.get(1).getString("é١"));
+
+        List<RowRecord> sqlRows = querySql("SELECT prénom, 名前 FROM junit.unicode_names ORDER BY id");
+        assertEquals(2, sqlRows.size());
+        assertEquals("Jane", sqlRows.get(0).getString("prénom"));
+        assertEquals("Suzuki", sqlRows.get(1).getString("名前"));
+    }
+
     @Test
     void specialCharactersAreReplaced() {
         run(
@@ -293,32 +335,37 @@ class SimpleColumnNameStrategyTdeTest extends AbstractTest {
         assertEquals(30.25, rows.get(1).getDouble("area_"));
     }
 
-    @Test
-    void quotedNameWithDefaultVal() {
-        importQuotedName();
+    @ParameterizedTest
+    @ValueSource(strings = {"json", "xml"})
+    void quotedNameWithDefaultVal(String documentType) {
+        importQuotedName(documentType);
 
-        JsonNode doc = readJsonDocument("/tde-naming/quoted/1.json");
-        assertEquals("Alpha", doc.get("\"Mixed Name\"").asText());
-
-        // MarkLogic accepts the template and drops the quotes from the view's column name. But the default val is
-        // the name itself, which is a string literal and not a path, so every row contains the literal name.
+        if ("xml".equals(documentType)) {
+            readXmlDocument("/tde-naming/quoted/1.xml").assertElementValue("/ex:row/ex:Mixed_Name", "Alpha");
+        } else {
+            assertEquals("Alpha", readJsonDocument("/tde-naming/quoted/1.json").path("Mixed_Name").asText());
+        }
         List<RowRecord> rows = queryView("quoted_names");
         assertEquals(2, rows.size());
-        assertEquals("Mixed Name", rows.get(0).getString("Mixed Name"));
-        assertEquals("Mixed Name", rows.get(1).getString("Mixed Name"));
+        assertEquals("Alpha", rows.get(0).getString("Mixed_Name"));
+        assertEquals("Beta", rows.get(1).getString("Mixed_Name"));
     }
 
     @Test
     void quotedNameWithExplicitVal() {
-        importQuotedName("--tde-column-val", "\"Mixed Name\"=node('\"Mixed Name\"')");
+        importQuotedName("json", "--tde-column-val", "Mixed_Name=node('Mixed_Name')");
 
+        JsonNode column = readTemplate("/tde/junit/quoted_names.json").path("template").path("rows").get(0)
+            .path("columns").get(1);
+        assertEquals("Mixed_Name", column.path("name").asText());
+        assertEquals("node('Mixed_Name')", column.path("val").asText());
         List<RowRecord> rows = queryView("quoted_names");
         assertEquals(2, rows.size());
-        assertEquals("Alpha", rows.get(0).getString("Mixed Name"));
-        assertEquals("Beta", rows.get(1).getString("Mixed Name"));
+        assertEquals("Alpha", rows.get(0).getString("Mixed_Name"));
+        assertEquals("Beta", rows.get(1).getString("Mixed_Name"));
     }
 
-    private void importQuotedName(String... additionalArgs) {
+    private void importQuotedName(String documentType, String... additionalArgs) {
         List<String> args = new ArrayList<>(List.of(
             "import-delimited-files",
             "--path", QUOTED_CSV,
@@ -327,12 +374,17 @@ class SimpleColumnNameStrategyTdeTest extends AbstractTest {
             "--connection-string", makeConnectionString(),
             "--permissions", DEFAULT_PERMISSIONS,
             "--collections", "quoted-names",
-            "--uri-template", "/tde-naming/quoted/{id}.json",
+            "--uri-template", "/tde-naming/quoted/{id}." + documentType,
+            "--abort-on-write-failure",
             "--tde-schema", "junit",
             "--tde-view", "quoted_names",
+            "--tde-document-type", documentType,
             "--tde-permissions", TDE_PERMISSIONS,
             "--tde-collections", "quoted-names"
         ));
+        if ("xml".equals(documentType)) {
+            args.addAll(List.of("--xml-root-name", "row", "--xml-namespace", "org:example"));
+        }
         args.addAll(List.of(additionalArgs));
         run(args.toArray(new String[0]));
         assertCollectionSize("quoted-names", 2);

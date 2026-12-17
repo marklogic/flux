@@ -243,6 +243,6 @@ A few characters cannot be used because they are part of the syntax of these opt
 
 For a JDBC source, you can use the SQL `AS` keyword in your query to alias such a column to a different name. For any
 source, you can use `--column-name-strategy simple` and then reference the column by its
-[sanitized name](sanitizing-column-names.md). A sanitized name never contains a comma, an equals sign, or a colon,
-unless it is a quoted name such as `"a,b"`, which is left unchanged. These restrictions do not apply when using the
-Flux API, as column names are passed as separate arguments.
+[sanitized name](sanitizing-column-names.md). A sanitized name never contains a comma, an equals sign, or a colon.
+For example, a column named `"a,b"` (including the quotes) can be referenced as `a_b`. These restrictions do not
+apply when using the Flux API, as column names are passed as separate arguments.

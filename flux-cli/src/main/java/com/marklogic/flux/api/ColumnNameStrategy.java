@@ -19,7 +19,7 @@ public enum ColumnNameStrategy {
     NONE,
 
     /**
-     * Changes unquoted column names for use as MarkLogic TDE column names, default XPath expressions, and XML
+     * Changes column names for use as MarkLogic TDE column names, default XPath expressions, and XML
      * element names. Each character is classified by its Unicode 8.0 general category and is never removed:
      * <ul>
      *     <li>A letter or {@code _} is kept.</li>
@@ -34,19 +34,18 @@ public enum ColumnNameStrategy {
      *     {@code ½}, {@code ①}, and certain Indic, Tibetan, CJK compatibility, and Hebrew presentation letters.</li>
      * </ul>
      * Each replaced character becomes one {@code _}: runs are not collapsed, nothing is trimmed, letters are not
-     * converted to ASCII, and no Unicode normalization is applied. A name of at least three characters that starts
-     * and ends with {@code "} and contains no other {@code "} is left unchanged. For example,
+     * converted to ASCII, and no Unicode normalization is applied. If a column name starts and ends with literal
+     * double quotes, that enclosing pair is removed before sanitization, so {@code "Mixed Name"} becomes
+     * {@code Mixed_Name}; other quotes are treated as punctuation. For example,
      * {@code First/Last Name} becomes {@code First_Last_Name}, {@code 1stPlace} becomes {@code _1stPlace},
      * {@code Amount (Net. Sales)} becomes {@code Amount__Net__Sales_}, {@code email@domain} becomes
      * {@code email_domain}, {@code area²} becomes {@code area_}, and {@code prénom} is unchanged. A
-     * {@link FluxException} is thrown if an unquoted column name is empty, exceeds 128 characters after sanitization,
-     * or conflicts with another unquoted column name in a case-insensitive comparison. Names are not truncated or
-     * automatically suffixed to resolve collisions. Quoted names retain their existing behavior and are not subject
-     * to these new checks.
+     * {@link FluxException} is thrown if a sanitized column name is empty, exceeds 128 characters, or conflicts with
+     * another sanitized column name in a case-insensitive comparison. Names are not truncated or automatically
+     * suffixed to resolve collisions.
      * <p>
      * A generated TDE template uses the sanitized name as its default {@code val}. Deliberate overrides supplied via
-     * {@link TdeOptions#columnVals(java.util.Map)} must be keyed by that name. Quoted names remain unsuitable for XML
-     * element names; their default {@code val} is a string literal instead of a path to the data.
+     * {@link TdeOptions#columnVals(java.util.Map)} must be keyed by that name.
      */
     SIMPLE
 }

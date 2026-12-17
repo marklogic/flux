@@ -453,11 +453,14 @@ class StructuredDataParamsTest {
 
     @Test
     void simpleStrategyAppliesTdeNamingRules() {
+        Dataset<Row> source = namingRulesDataset();
+        assertEquals("\"Mixed Name\"", new StructuredDataParams().applyTransformations(source).schema().names()[4],
+            "The default strategy must preserve literal quotes.");
         Dataset<Row> dataset = new StructuredDataParams()
             .columnNameStrategy(ColumnNameStrategy.SIMPLE)
-            .applyTransformations(namingRulesDataset());
+            .applyTransformations(source);
 
-        assertArrayEquals(new String[]{"_1stPlace", "_2nd_Place", "prénom", "email_domain", "\"Mixed Name\""},
+        assertArrayEquals(new String[]{"_1stPlace", "_2nd_Place", "prénom", "email_domain", "Mixed_Name"},
             dataset.schema().names());
     }
 
@@ -488,7 +491,7 @@ class StructuredDataParamsTest {
                 .columnNameStrategy(ColumnNameStrategy.SIMPLE)
                 .aggregateColumns("names", "prénom")
                 .applyTransformations(namingRulesDataset());
-            assertArrayEquals(new String[]{"_1stPlace", "_2nd_Place", "email_domain", "\"Mixed Name\"", "names"},
+            assertArrayEquals(new String[]{"_1stPlace", "_2nd_Place", "email_domain", "Mixed_Name", "names"},
                 dataset.schema().names(), "Unexpected schema for reference: " + reference);
         }
 
@@ -502,6 +505,40 @@ class StructuredDataParamsTest {
                 .applyTransformations(source);
             assertArrayEquals(new String[]{"id"}, dataset.schema().names(), "Unexpected schema for: " + columnsToDrop);
         }
+    }
+
+    @Test
+    void orderMultiColumnAggregationByNonAsciiName() {
+        StructType schema = new StructType()
+            .add("order_id", DataTypes.IntegerType)
+            .add("Prénom Client", DataTypes.StringType)
+            .add("名前", DataTypes.StringType)
+            .add("qty", DataTypes.IntegerType);
+        Dataset<Row> source = sparkSession.createDataFrame(List.of(
+            RowFactory.create(1, "Raj", "Kumar", 2),
+            RowFactory.create(1, "Anne", "Martin", 5),
+            RowFactory.create(1, "Zoe", "Sato", 1),
+            RowFactory.create(2, "Bruno", "Ito", 4),
+            RowFactory.create(2, "Chloe", "Abe", 3)
+        ), schema);
+
+        for (String reference : List.of("Prénom_Client", "Prénom Client")) {
+            Dataset<Row> dataset = groupBy("order_id")
+                .columnNameStrategy(ColumnNameStrategy.SIMPLE)
+                .aggregateColumns("people", reference, "名前", "qty")
+                .orderAggregation("people", reference, false)
+                .applyTransformations(source);
+            assertArrayEquals(new String[]{"Prénom_Client", "名前", "qty"}, getAggregatedFieldNames(dataset, "people"));
+            assertEquals(List.of("Zoe", "Raj", "Anne"), getFirstOrderPeople(dataset, 0),
+                "Unexpected order for reference: " + reference);
+        }
+
+        Dataset<Row> dataset = groupBy("order_id")
+            .columnNameStrategy(ColumnNameStrategy.SIMPLE)
+            .aggregateColumns("people", "Prénom_Client", "名前", "qty")
+            .orderAggregation("people", "名前", true)
+            .applyTransformations(source);
+        assertEquals(List.of("Kumar", "Martin", "Sato"), getFirstOrderPeople(dataset, 1));
     }
 
     @Test
@@ -642,5 +679,11 @@ class StructuredDataParamsTest {
         Row row = dataset.where(ColumnReferences.quote(TRANSACTION) + " = 1001").collectAsList().get(0);
         List<Row> items = row.getList(row.fieldIndex(aggregationName));
         return items.stream().map(item -> item.getString(0)).toList();
+    }
+
+    private List<String> getFirstOrderPeople(Dataset<Row> dataset, int fieldIndex) {
+        Row row = dataset.where("order_id = 1").collectAsList().get(0);
+        List<Row> people = row.getList(row.fieldIndex("people"));
+        return people.stream().map(person -> person.getString(fieldIndex)).toList();
     }
 }

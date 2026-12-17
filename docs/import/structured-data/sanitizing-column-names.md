@@ -33,11 +33,13 @@ The `--column-name-strategy` option is available for the following commands:
 `--column-name-strategy` accepts the following values:
 
 - `none` (the default) - column names are left unchanged, preserving existing behavior.
-- `simple` - unquoted column names are sanitized for use as [TDE](tde-generation.md) column names, default XPath
+- `simple` - column names are sanitized for use as [TDE](tde-generation.md) column names, default XPath
   expressions, and XML element names.
   Each character of the name is checked individually - see [Character rules](#character-rules) below. For
   example, `First/Last Name` becomes `First_Last_Name`, `1stPlace` becomes `_1stPlace`, `Amount (Net. Sales)`
   becomes `Amount__Net__Sales_`, `email@domain` becomes `email_domain`, `area²` becomes `area_`, and `prénom` is unchanged.
+  If a name is enclosed in literal double quotes, those enclosing quotes are removed before sanitization:
+  `"Mixed Name"` becomes `Mixed_Name`.
 
 For example, to sanitize column names when importing a CSV file:
 
@@ -97,13 +99,15 @@ column names. Valid international names are preserved rather than converted to A
 | `prénom` | `prénom` | `prénom` | `ns1:prénom` |
 | `名前` | `名前` | `名前` | `ns1:名前` |
 | `H₂O` | `H₂O` | `H₂O` | `ns1:H₂O` |
+| `"Mixed Name"` (literal enclosing quotes) | `Mixed_Name` | `Mixed_Name` | `ns1:Mixed_Name` |
 
 These expressions apply to either JSON-format or XML-format TDE templates. For XML documents without a namespace,
 the default `val` has no `ns1:` prefix. A deliberate `--tde-column-val` override is still supported and must reference
 the sanitized name; for example, `--tde-column-val "area_=node('area_')"` for JSON documents.
 
-Each replaced character becomes one underscore: runs of replaced characters are not collapsed, and leading and
-trailing characters are replaced rather than removed. For example, ` padded ` becomes `_padded_`,
+Enclosing literal double quotes are removed before applying the character rules. Other quotes are treated as
+punctuation. Each replaced character becomes one underscore: runs of replaced characters are not collapsed, and
+leading and trailing characters are replaced rather than removed. For example, ` padded ` becomes `_padded_`,
 `Contribution %` becomes `Contribution__`, `(1) Total` becomes `_1__Total`, and `$price` becomes `_price`.
 
 Letters are not converted to ASCII and letter case is not changed, so `prénom`, `straße`, and `名前` are unchanged.
@@ -111,14 +115,15 @@ Unicode normalization is not applied: an accented letter stored as a single char
 the same letter stored as `e` followed by a combining accent becomes `e_`. Two column names that look the same can
 therefore produce different names.
 
-A column name of at least three characters that starts and ends with a double quote and has no other double
-quote - for example, `"Mixed Name"` - is a quoted name and is left unchanged, including its quotes.
+Flux sanitizes the name Spark supplies. If the name starts and ends with literal double quotes, that enclosing pair
+is removed before sanitization: `"Mixed Name"` becomes `Mixed_Name`. By contrast, ordinary CSV quotes delimit a
+header field and are removed by Spark before the strategy runs.
 
 Applying the `simple` strategy to a name that it has already produced leaves that name unchanged.
 
 ## Validation before import
 
-For unquoted names, Flux rejects the schema if a sanitized name is empty, exceeds 128 characters, or duplicates
+Flux rejects the schema if a sanitized name is empty, exceeds 128 characters, or duplicates
 another sanitized name in a case-insensitive comparison. These checks also apply when TDE generation is not enabled,
 and do not depend on Spark's case-sensitivity setting. Names are not truncated or automatically suffixed.
 
@@ -126,14 +131,16 @@ and do not depend on Spark's case-sensitivity setting. Names are not truncated o
 |---|---|
 | `area²` and `area³` | Rejected: both become `area_`. |
 | `Name` and `name` | Rejected: the final names differ only by case. |
-| Two identical unquoted names | Rejected: the final names are duplicates. |
+| `"Mixed Name"` (literal enclosing quotes) and `Mixed_Name` | Rejected: both become `Mixed_Name`. |
+| Two identical names | Rejected: the final names are duplicates. |
+| `""` (empty name enclosed in quotes) | Rejected: removing the enclosing quotes leaves an empty name. |
 | 128 letters | Accepted, provided the resulting name is otherwise valid and unique. |
 | 129 letters | Rejected: the final name exceeds 128 characters. |
 | A digit followed by 127 letters | Rejected: adding the leading `_` makes the result 129 characters. |
 
 The length is measured after replacement, in characters rather than bytes. Because sanitization happens before
 `--drop`, dropping an offending column does not avoid these errors. Rename it in the source instead, for example
-using SQL `AS` with `import-jdbc`. Quoted names retain their existing behavior; these checks do not validate them.
+using SQL `AS` with `import-jdbc`.
 
 ## Combining with other features
 
@@ -143,12 +150,11 @@ the sanitized column names:
 
 - A `--where` expression should reference the sanitized column names. A sanitized name that contains only ASCII
   letters, digits, and underscores - such as `Item_Name` or `_1stPlace` - can be used as-is. Any other sanitized
-  name - such as `prénom` or `"Mixed Name"` - must be wrapped in backticks; see
+  name - such as `prénom` - must be wrapped in backticks; see
   [column names with special characters](filtering-data.md#column-names-with-special-characters).
 - `--group-by`, `--aggregate`, `--aggregate-order-by`, and `--drop` can reference a column by either its sanitized
   name or its original name, including in a path to a field in a struct column. The sanitized name is useful when the
   original name contains a character that is part of the syntax of these options, such as a comma or an equals sign.
-  A quoted name is left unchanged, so if it contains a comma or an equals sign, use the Flux API instead.
 - The fields within a column produced by `--aggregate` are named after the sanitized columns they are built from.
 - The name of an aggregation that you define via `--aggregate` is used as given and is not sanitized.
 - Features that operate on the final set of documents - such as `--uri-template` and
@@ -191,9 +197,6 @@ bin\flux import-delimited-files ^
 - Only the top-level column names in the data source are sanitized. Field names nested inside a struct or array
   column in the data source - which can occur with Avro, ORC, and Parquet files - are not modified. Using
   `--group-by` on such a field therefore produces a column with the name of that field as-is.
-- Quoted names, such as `"Mixed Name"`, are still left unchanged. They cannot be used as XML element names, and
-  their default TDE `val` is a string literal instead of a path to the data. Quoted-name handling is outside the
-  unquoted-name compatibility and validation rules described above.
 - Sanitization does not validate custom XPath expressions, TDE schema/view names, synthetic incremental-write
   columns, or other TDE settings. The server still validates the generated template when it is loaded.
 - SQL reserved words, such as `select`, are not changed.
