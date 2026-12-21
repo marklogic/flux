@@ -125,12 +125,17 @@ Applying the `simple` strategy to a name that it has already produced leaves tha
 
 Flux rejects the schema if a sanitized name is empty, exceeds 128 characters, or duplicates
 another sanitized name in a case-insensitive comparison. These checks also apply when TDE generation is not enabled,
-and do not depend on Spark's case-sensitivity setting. Names are not truncated or automatically suffixed.
+and do not depend on Spark's case-sensitivity setting. As a result, if you include
+`--spark-conf spark.sql.caseSensitive=true` so that a source can keep columns named `Name` and `name`, the `none`
+strategy imports both columns when TDE generation is disabled. If TDE generation is enabled, Flux generates both
+TDE columns, but MarkLogic rejects the template as a duplicate (`TDE-REPEATEDCOLUMN`) before Flux writes any
+documents. The `simple` strategy rejects these names before import, with or without TDE generation. Names are not
+truncated or automatically suffixed.
 
 | Source names | Result |
 |---|---|
 | `area²` and `area³` | Rejected: both become `area_`. |
-| `Name` and `name` | Rejected: the final names differ only by case. |
+| `Name` and `name` | Rejected by `simple` when Spark preserves both names: the final names differ only by case. |
 | `"Mixed Name"` (literal enclosing quotes) and `Mixed_Name` | Rejected: both become `Mixed_Name`. |
 | Two identical names | Rejected: the final names are duplicates. |
 | `""` (empty name enclosed in quotes) | Rejected: removing the enclosing quotes leaves an empty name. |

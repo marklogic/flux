@@ -231,7 +231,7 @@ bin\flux import-delimited-files ^
 {% endtabs %}
 
 The fields in each document, including those in an aggregated array, keep the names of the columns they were built
-from. To instead produce names that follow SQL naming rules, see [Sanitizing column names](sanitizing-column-names.md).
+from. To instead produce names that are safe for TDE columns and XML elements, see [Sanitizing column names](sanitizing-column-names.md).
 
 A column name is matched regardless of letter case, unless Spark has been configured to be case-sensitive. The column
 is always written under its name in the data source, so an option such as `--uri-template` must use that name.
