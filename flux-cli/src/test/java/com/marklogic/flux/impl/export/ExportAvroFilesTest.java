@@ -5,13 +5,18 @@ package com.marklogic.flux.impl.export;
 
 import com.marklogic.flux.AbstractTest;
 import com.marklogic.flux.junit5.TestDataReloader;
+import org.apache.avro.file.DataFileReader;
+import org.apache.avro.generic.GenericDatumReader;
+import org.apache.avro.generic.GenericRecord;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
+import java.io.IOException;
 import java.nio.file.Path;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @ExtendWith(TestDataReloader.class)
@@ -63,5 +68,37 @@ class ExportAvroFilesTest extends AbstractTest {
             "This test is verifying that --spark-prop params are passed to the Avro data source. Since an invalid " +
                 "Avro schema is being set, this test expects an error. Unexpected stderr: " + stderr);
         assertTrue(tempDir.toFile().exists(), "Making Sonar happy, which complains otherwise that the temp dir is not used.");
+    }
+
+    /**
+     * Spark uses zstd-jni to compress and decompress zstd Avro files. The codec isn't part of the filename, so this
+     * verifies it via the "avro.codec" metadata in the file header.
+     */
+    @Test
+    void zstdCompression(@TempDir Path tempDir) throws IOException {
+        run(
+            "export-avro-files",
+            "--connection-string", makeConnectionString(),
+            "--query", READ_AUTHORS_OPTIC_QUERY,
+            "--partitions", "1",
+            "--path", tempDir.toFile().getAbsolutePath(),
+            "--spark-prop", "compression=zstandard"
+        );
+
+        File[] files = tempDir.toFile().listFiles(file -> file.getName().endsWith(".avro"));
+        assertEquals(1, files.length, "Expecting 1 Avro file, as there is a single partition.");
+        try (DataFileReader<GenericRecord> reader = new DataFileReader<>(files[0], new GenericDatumReader<>())) {
+            assertEquals("zstandard", reader.getMetaString("avro.codec"));
+        }
+
+        run(
+            "import-avro-files",
+            "--path", tempDir.toFile().getAbsolutePath(),
+            "--connection-string", makeConnectionString(),
+            "--permissions", DEFAULT_PERMISSIONS,
+            "--collections", "avro-test"
+        );
+
+        assertCollectionSize("avro-test", 15);
     }
 }

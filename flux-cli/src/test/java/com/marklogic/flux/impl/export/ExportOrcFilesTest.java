@@ -59,4 +59,32 @@ class ExportOrcFilesTest extends AbstractTest {
         assertEquals(1, files.length, "Expecting 1 gzipped ORC file, as there is a single partition, and the " +
             "compression option should tell Spark ORC to use lz4 instead of snappy.");
     }
+
+    /**
+     * Spark uses zstd-jni to compress and decompress zstd ORC files.
+     */
+    @Test
+    void zstdCompression(@TempDir Path tempDir) {
+        run(
+            "export-orc-files",
+            "--connection-string", makeConnectionString(),
+            "--query", READ_AUTHORS_OPTIC_QUERY,
+            "--partitions", "1",
+            "--path", tempDir.toFile().getAbsolutePath(),
+            "--spark-prop", "compression=zstd"
+        );
+
+        File[] files = tempDir.toFile().listFiles(file -> file.getName().endsWith(".zstd.orc"));
+        assertEquals(1, files.length, "Expecting 1 zstd ORC file, as there is a single partition.");
+
+        run(
+            "import-orc-files",
+            "--path", tempDir.toFile().getAbsolutePath(),
+            "--connection-string", makeConnectionString(),
+            "--permissions", DEFAULT_PERMISSIONS,
+            "--collections", "orc-test"
+        );
+
+        assertCollectionSize("orc-test", 15);
+    }
 }
