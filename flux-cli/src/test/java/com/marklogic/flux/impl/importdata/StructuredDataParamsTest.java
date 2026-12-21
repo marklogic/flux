@@ -542,6 +542,84 @@ class StructuredDataParamsTest {
     }
 
     @Test
+    void groupAndOrderByQuotedOriginalName() {
+        StructType schema = new StructType()
+            .add("order_id", DataTypes.IntegerType)
+            .add("\"Mixed Name\"", DataTypes.StringType)
+            .add("qty", DataTypes.IntegerType);
+        Dataset<Row> source = sparkSession.createDataFrame(List.of(
+            RowFactory.create(1, "Raj", 2),
+            RowFactory.create(1, "Anne", 5),
+            RowFactory.create(1, "Zoe", 1),
+            RowFactory.create(2, "Anne", 3)
+        ), schema);
+
+        Dataset<Row> grouped = groupBy("\"Mixed Name\"")
+            .columnNameStrategy(ColumnNameStrategy.SIMPLE)
+            .aggregateColumns("orders", "order_id", "qty")
+            .applyTransformations(source);
+        assertArrayEquals(new String[]{"Mixed_Name", "orders"}, grouped.schema().names(),
+            "A column can be referenced via its original name, including the enclosing quotes.");
+        assertEquals(3, grouped.count());
+
+        Dataset<Row> ordered = groupBy("order_id")
+            .columnNameStrategy(ColumnNameStrategy.SIMPLE)
+            .aggregateColumns("people", "\"Mixed Name\"", "qty")
+            .orderAggregation("people", "\"Mixed Name\"", true)
+            .applyTransformations(source);
+        assertArrayEquals(new String[]{"Mixed_Name", "qty"}, getAggregatedFieldNames(ordered, "people"));
+        assertEquals(List.of("Anne", "Raj", "Zoe"), getFirstOrderPeople(ordered, 0));
+    }
+
+    @Test
+    void orderAggregationByOriginalNameWithLeadingDigit() {
+        StructType schema = new StructType()
+            .add("order_id", DataTypes.IntegerType)
+            .add("2nd", DataTypes.StringType)
+            .add("3rd", DataTypes.StringType);
+        Dataset<Row> source = sparkSession.createDataFrame(List.of(
+            RowFactory.create(1, "Zoe", "Abe"),
+            RowFactory.create(1, "Anne", "Sato"),
+            RowFactory.create(1, "Raj", "Kumar"),
+            RowFactory.create(2, "Bruno", "Ito")
+        ), schema);
+
+        Dataset<Row> dataset = groupBy("order_id")
+            .columnNameStrategy(ColumnNameStrategy.SIMPLE)
+            .aggregateColumns("people", "_2nd", "3rd")
+            .orderAggregation("people", "2nd", true)
+            .applyTransformations(source);
+
+        assertArrayEquals(new String[]{"_2nd", "_3rd"}, getAggregatedFieldNames(dataset, "people"));
+        assertEquals(List.of("Anne", "Raj", "Zoe"), getFirstOrderPeople(dataset, 0),
+            "The aggregation should be ordered by the column originally named '2nd', now named '_2nd'.");
+    }
+
+    @Test
+    void fieldsInStructColumnWithLeadingDigit() {
+        StructType schema = new StructType()
+            .add("name", DataTypes.StringType)
+            .add("1st info", new StructType().add("f", DataTypes.StringType));
+        Dataset<Row> source = sparkSession.createDataFrame(List.of(
+            RowFactory.create("Jane", RowFactory.create("Boston")),
+            RowFactory.create("Raj", RowFactory.create("Boston")),
+            RowFactory.create("Ana", RowFactory.create("Austin"))
+        ), schema);
+
+        for (String reference : List.of("1st info.f", "_1st_info.f")) {
+            Dataset<Row> dataset = groupBy(reference)
+                .columnNameStrategy(ColumnNameStrategy.SIMPLE)
+                .aggregateColumns("residents", "name")
+                .applyTransformations(source);
+
+            assertArrayEquals(new String[]{"f", "_1st_info", "residents"}, dataset.schema().names(),
+                "The sanitized column name is longer than the original name, so the path must be split after " +
+                    "whichever of the two names the reference starts with; reference: " + reference);
+            assertEquals(2, dataset.count());
+        }
+    }
+
+    @Test
     void tdeColumnsUseSanitizedNames() {
         Dataset<Row> dataset = new StructuredDataParams()
             .columnNameStrategy(ColumnNameStrategy.SIMPLE)
