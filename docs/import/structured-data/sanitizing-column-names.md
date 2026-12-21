@@ -12,6 +12,9 @@ those column names become JSON field names, XML element names, or [TDE](tde-gene
 MarkLogic. Use the `--column-name-strategy` option to automatically sanitize column names before documents are
 constructed.
 
+The option is available starting in Flux 2.2.0. When using the [Flux API](../../api.md), call `columnNameStrategy`
+on the importer for any of the commands listed below.
+
 ## Table of contents
 {: .no_toc .text-delta }
 
