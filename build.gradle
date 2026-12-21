@@ -106,6 +106,11 @@ subprojects {
        details.useVersion "${bouncyCastleVersion}"
        details.because "Forces Bouncy Castle to ${bouncyCastleVersion} to remediate MLE-35076."
      }
+
+     if (details.requested.group.equals("com.github.luben") && details.requested.name.equals("zstd-jni")) {
+       details.useVersion "${zstdJniVersion}"
+       details.because "Forces zstd-jni to ${zstdJniVersion} per MLE-35302."
+     }
    }
  }
 
