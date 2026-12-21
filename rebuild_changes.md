@@ -80,7 +80,10 @@ There is no `release/2.2.0` branch yet. These were part of earlier release prepa
 None of these is merged, so none is in `release_notes.md`.
 
 - #729 (MLE-27356, replaces #718): makes the names produced by `--column-name-strategy simple` safe for TDE and XPath.
-  If it merges, extend the "Column name sanitization" line.
+  If it merges, extend the "Column name sanitization" line. Its docs are complete apart from one sentence in
+  `aggregating-rows.md`, "names that follow SQL naming rules": a name such as `prénom` still needs backticks in
+  `--where`, and reserved words are not changed. The version and Flux API note for the option is on this branch, in
+  the opening of `sanitizing-column-names.md`, which that pull request does not change.
 - #727 (MLE-35260): passes the session token of temporary credentials with `--s3-add-credentials`. It brings its own
   docs change. If it merges, add this line under "Configuration":
   `S3 temporary credentials: --s3-add-credentials now includes the session token of temporary AWS credentials, so
