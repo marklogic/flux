@@ -26,4 +26,5 @@ Security Improvements
 
 * Path traversal protection for exports: `export-files` and `export-archive-files` now reject document URIs containing a `..` path segment, preventing files from being written outside the output path.
 * Safer MLCP archive parsing: DOCTYPE declarations in MLCP archive metadata are now rejected to reduce XXE risk.
+* Credential redaction: Azure and S3 credentials set by Flux are now redacted wherever Hadoop logs or prints its configuration.
 * Dependency updates: Updated several dependencies with known vulnerabilities, including Log4j, Jackson, Netty, Guava, Bouncy Castle, snappy-java, Apache Thrift and OpenNLP.

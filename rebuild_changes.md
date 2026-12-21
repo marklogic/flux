@@ -79,12 +79,17 @@ There is no `release/2.2.0` branch yet. These were part of earlier release prepa
 
 None of these is merged, so none is in `release_notes.md`.
 
-- #718 (MLE-27356): makes the names produced by `--column-name-strategy simple` safe for TDE and XPath. If it merges,
-  extend the "Column name sanitization" line.
-- #724 (MLE-35146, draft): has Hadoop redact the Azure and S3 credentials that Flux sets. If it merges, add a line
-  under "Security Improvements".
-- #727 (draft, on top of #724): passes the session token of temporary credentials with `--s3-add-credentials`. If it
-  merges, add a line under "Compatibility" or "Configuration".
+- #729 (MLE-27356, replaces #718): makes the names produced by `--column-name-strategy simple` safe for TDE and XPath.
+  If it merges, extend the "Column name sanitization" line.
+- #727 (MLE-35260): passes the session token of temporary credentials with `--s3-add-credentials`. It brings its own
+  docs change. If it merges, add this line under "Configuration":
+  `S3 temporary credentials: --s3-add-credentials now includes the session token of temporary AWS credentials, so
+  --s3-session-token is no longer needed with it.`
+
+Merged since this branch was created, and now in `release_notes.md`:
+
+- #724 (MLE-35145): has Hadoop redact the Azure and S3 credentials that Flux sets. It is on `develop` but not on this
+  branch, which is one commit behind; it changes no docs page.
 
 ## Left out on purpose
 
