@@ -85,7 +85,7 @@ as dependencies in your project:
 - For extracting text from Microsoft Office files, include `org.apache.tika:tika-parser-microsoft-module:3.3.3`.
 - For extracting text from PDF files, include `org.apache.tika:tika-parser-pdf-module:3.3.3`.
 
-Apache Tika supports [additional formats](https://tika.apache.org/3.3.3/formats.html) 
+Apache Tika supports [additional formats](https://tika.apache.org/3.3.2/formats.html) 
 that may require including other Tika libraries as dependencies.
 
 If you wish to use Flux's support for adding embeddings while importing data, 
@@ -142,7 +142,7 @@ public class App {
             .from(options -> options
                 .paths("path/to/data"))
             .to(options -> options
-                .collections("imported-files", "example-data)
+                .collections("imported-files", "example-data")
                 .permissionsString("rest-reader,read,rest-writer,update"))
             .execute();
     }
