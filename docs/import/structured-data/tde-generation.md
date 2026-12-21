@@ -251,6 +251,9 @@ for further details on column definitions.
 Each option can be specified multiple times and has a value of the form `(column name)=(value)`. The values includes
 in the table below are examples only and should be altered based on your own column names and requirements.
 
+When `--column-name-strategy simple` is used, the column names in the template, their default `val` values, and the
+column names in these options are the sanitized column names - see [Sanitizing column names](sanitizing-column-names.md).
+
 | Option | Description |
 | --- | --- |
 | `--tde-column-val customer_id=customerId` | Override the `val` value for a column. |

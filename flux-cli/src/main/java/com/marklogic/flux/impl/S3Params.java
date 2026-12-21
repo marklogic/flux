@@ -125,7 +125,7 @@ public class S3Params {
             try (DefaultCredentialsProvider provider = DefaultCredentialsProvider.builder().build()) {
                 AwsCredentials credentials = provider.resolveCredentials();
                 config.set(prefix + "access.key", credentials.accessKeyId());
-                config.set(prefix + "secret.key", credentials.secretAccessKey());
+                HadoopCredentials.set(config, prefix + "secret.key", credentials.secretAccessKey());
             }
         }
 
@@ -135,14 +135,16 @@ public class S3Params {
         // See https://docs.aws.amazon.com/sdk-for-java/latest/developer-guide/credentials-providers.html for
         // an explanation of how this provider works. The main use case is for enabling SSO auth.
 
+        // An access key ID identifies a credential but is not itself a secret, so it is not registered for redaction;
+        // Hadoop does not redact it by default either.
         if (hasText(accessKeyId)) {
             config.set(prefix + "access.key", accessKeyId);
         }
         if (hasText(secretAccessKey)) {
-            config.set(prefix + "secret.key", secretAccessKey);
+            HadoopCredentials.set(config, prefix + "secret.key", secretAccessKey);
         }
         if (hasText(sessionToken)) {
-            config.set(prefix + "session.token", sessionToken);
+            HadoopCredentials.set(config, prefix + "session.token", sessionToken);
         }
         if (hasText(endpoint)) {
             config.set(prefix + "endpoint", endpoint);

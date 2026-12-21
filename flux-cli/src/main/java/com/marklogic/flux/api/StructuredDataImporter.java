@@ -81,9 +81,10 @@ public interface StructuredDataImporter<T extends StructuredDataImporter<T>> ext
     /**
      * Specify a strategy for sanitizing the top-level column names in the Dataset read from the data source before
      * documents are constructed. Applied before any {@link #where(String)} filtering and any grouping/aggregation
-     * configured via {@link #groupBy(String, Consumer)}. A {@link #where(String)} expression can therefore refer
-     * to the sanitized column names without wrapping them in backticks, while {@link #groupBy(String, Consumer)}
-     * and its options accept either the sanitized or the original name of a column.
+     * configured via {@link #groupBy(String, Consumer)}. A {@link #where(String)} expression must therefore refer to
+     * the sanitized column names, wrapping in backticks any name that contains a character other than an ASCII letter,
+     * digit, or underscore - e.g. {@code `prénom` = 'Jane'}. {@link #groupBy(String, Consumer)} and its options
+     * accept either the sanitized or the original name of a column.
      * <p>
      * Only the top-level column names in the data source are sanitized. The fields in an aggregation created via
      * {@link GroupByOptions#aggregateColumns(String, String...)} are named after the sanitized columns they are

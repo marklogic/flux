@@ -3,6 +3,7 @@
  */
 package com.marklogic.flux.impl;
 
+import org.apache.hadoop.conf.ConfigRedactor;
 import org.apache.hadoop.conf.Configuration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -214,6 +215,28 @@ class S3ParamsTest {
         params.addToHadoopConfiguration(config);
         assertNotNull(config.get("fs.s3a.access.key"), "Global access key should be set when no bucket");
         assertNotNull(config.get("fs.s3a.secret.key"), "Global secret key should be set when no bucket");
+    }
+
+    @Test
+    void secretsAreRedacted() {
+        params.setAccessKeyId("my-access-key");
+        params.setSecretAccessKey("my-secret-key");
+        params.setSessionToken("my-session-token");
+
+        for (String bucket : new String[]{null, "my-bucket"}) {
+            Configuration config = new Configuration();
+            // Simulates an environment where Hadoop's default patterns, which cover S3 secrets, have been replaced.
+            config.set("hadoop.security.sensitive-config-keys", "some.other.key");
+            params.addToHadoopConfiguration(config, bucket);
+
+            final String prefix = bucket != null ? "fs.s3a.bucket.my-bucket." : "fs.s3a.";
+            ConfigRedactor redactor = new ConfigRedactor(config);
+            assertEquals("my-secret-key", config.get(prefix + "secret.key"));
+            assertNotEquals("my-secret-key", redactor.redact(prefix + "secret.key", "my-secret-key"));
+            assertNotEquals("my-session-token", redactor.redact(prefix + "session.token", "my-session-token"));
+            assertEquals("my-access-key", redactor.redact(prefix + "access.key", "my-access-key"),
+                "An access key ID is not a secret, and Hadoop does not redact it by default either.");
+        }
     }
 
     @Test
