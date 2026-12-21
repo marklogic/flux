@@ -91,9 +91,9 @@ that may require including other Tika libraries as dependencies.
 If you wish to use Flux's support for adding embeddings while importing data, 
 you will likely want to include one of the following, depending on which embedding model you are using:
 
-- For Azure OpenAI, include `com.marklogic:flux-embedding-model-azure-open-ai:2.0.0`.
-- For miniml, include `com.marklogic:flux-embedding-model-minilm:2.0.0`.
-- For Ollama, include `com.marklogic:flux-embedding-model-ollama:2.0.0`.
+- For Azure OpenAI, include `com.marklogic:flux-embedding-model-azure-open-ai:2.2.0`.
+- For miniml, include `com.marklogic:flux-embedding-model-minilm:2.2.0`.
+- For Ollama, include `com.marklogic:flux-embedding-model-ollama:2.2.0`.
 
 ## Javadocs
 
