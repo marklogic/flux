@@ -48,21 +48,8 @@ option:
 
     --incremental-write
 
-When using the [Flux API](../api.md), starting in Flux 2.2.0, call `incrementalWrite` on the options for writing 
-documents. Incremental write is only enabled when `enable()` is called:
-
-```
-Flux.importGenericFiles()
-    .connectionString("user:password@localhost:8000")
-    .from("path/to/data")
-    .to(options -> options
-        .permissionsString("rest-reader,read,rest-writer,update")
-        .incrementalWrite(incremental -> incremental.enable()))
-    .execute();
-```
-
-Each of the options described below has a matching method in the Flux API, apart from 
-`--incremental-write-source-uri-name`, which is only available as a command line option.
+The `--incremental-write-source-uri-name` option described below is only available as a command line option; it has 
+no equivalent in the Flux API.
 
 The incremental write feature depends on the existence of a field named `incrementalWriteHash` that also has a range index applied to it. 
 You can [configure this manually](https://docs.progress.com/bundle/marklogic-server-administrate-12/page/topics/fields-database-settings/configuring-fields/configuring-a-new-metadata-field.html) 
