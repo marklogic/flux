@@ -142,6 +142,8 @@ If your application depends on the exact text output from Office files and you n
 you can restore it by providing a [Tika configuration file](https://tika.apache.org/3.3.2/configuring.html) that
 sets `useSAXDocxExtractor` and/or `useSAXPptxExtractor` to `false` on the `OfficeParserConfig`.
 
+Flux 2.2.0 upgrades Apache Tika to 3.3.3, so extracted text may differ slightly from that of earlier Flux versions.
+
 Text extraction is enabled by including the following option when executing the `import-files` command:
 
     --extract-text

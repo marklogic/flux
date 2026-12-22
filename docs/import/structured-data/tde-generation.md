@@ -24,11 +24,11 @@ When importing structured data (such as CSV files, database tables, Parquet file
 
 TDE generation is available for the following import commands that work with structured data:
 
-- [`import-avro-files`](import-files/avro.md)
-- [`import-delimited-files`](import-files/delimited-text.md)
-- [`import-jdbc`](import-jdbc.md)
-- [`import-orc-files`](import-files/orc.md)
-- [`import-parquet-files`](import-files/parquet.md)
+- [`import-avro-files`](../import-files/avro.md)
+- [`import-delimited-files`](../import-files/delimited-text.md)
+- [`import-jdbc`](../import-jdbc.md)
+- [`import-orc-files`](../import-files/orc.md)
+- [`import-parquet-files`](../import-files/parquet.md)
 
 TDE generation is also available for the `custom-import` command, though its usefulness will be determined 
 by the data imported from your custom data source. 
@@ -47,7 +47,7 @@ If you are not connecting as a user with the MarkLogic `admin` role, your MarkLo
 Additionally, if your user does not have the `admin` role, you must specify at least one update permission via the 
 `--tde-permissions` option described below.
 
-The examples in this guide use the `flux-example-user` from the [Getting Started guide](../getting-started.md), and 
+The examples in this guide use the `flux-example-user` from the [Getting Started guide](../../getting-started.md), and 
 thus each example includes the `--tde-permissions` option.
 
 ## Basic usage

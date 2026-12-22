@@ -9,8 +9,8 @@ Flux supports incremental writing, which skips writing a document to MarkLogic w
 changed since it was last written. This can significantly reduce load on MarkLogic and speed up repeated import runs
 when only a subset of your source data changes between runs.
 
-Incremental write can be applied to every import command regardless of the data source, as well as to the `copy`
-command.
+Incremental write can be applied to every import command regardless of the data source. Starting in Flux 2.2.0, it can
+also be applied to the `copy` command and configured via the [Flux API](../api.md).
 
 ## Table of contents
 {: .no_toc .text-delta }
@@ -43,9 +43,13 @@ Flux can retrieve stored hashes in two ways:
 
 ## Enabling incremental write
 
-To enable incremental write on any import command, add the following option:
+To enable incremental write on any import command, or on the `copy` command starting in Flux 2.2.0, add the following 
+option:
 
     --incremental-write
+
+The `--incremental-write-source-uri-name` option described below is only available as a command line option; it has 
+no equivalent in the Flux API.
 
 The incremental write feature depends on the existence of a field named `incrementalWriteHash` that also has a range index applied to it. 
 You can [configure this manually](https://docs.progress.com/bundle/marklogic-server-administrate-12/page/topics/fields-database-settings/configuring-fields/configuring-a-new-metadata-field.html) 
@@ -85,7 +89,7 @@ using the `--incremental-write-schema` and `--incremental-write-view` options. B
 with `--incremental-write-schema` defining the schema name and `--incremental-write-view` defining the view name.
 
 The view must expose a column named `uri` containing document URIs and a column containing the stored hash values. The hash column
-name must match the hash key name (see [Customizing the hash key name](#customizing-the-hash-key-name) below), 
+name must match the hash key name (see [Customizing the hash key name](#customizing-the-metadata-key-names) below), 
 which defaults to `incrementalWriteHash`.
 
 The following shows a simple TDE template that would work with this feature:

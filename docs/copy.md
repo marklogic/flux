@@ -93,6 +93,10 @@ Similarly, to construct document URIs via a template, use `--output-uri-template
 before constructing the document URI. You can also use `--output-uri-template-warn-on-missing-field` to log a warning and 
 replace missing expressions with "UNRESOLVED-" followed by a random UUID instead of failing.
 
+Starting in Flux 2.2.0, the `copy` command also supports [incremental write](import/incremental-write.md), which skips
+writing a document when its content has not changed since it was last written. Unlike the options above, the
+incremental write options are not prefixed with `output`; for example, use `--incremental-write` to enable the feature.
+
 ## Building a RAG data pipeline
 
 [Retrieval-augmented generation](https://www.progress.com/marklogic/solutions/generative-ai), or RAG, with MarkLogic depends on preparing data so that the most relevant

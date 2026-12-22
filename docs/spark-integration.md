@@ -40,9 +40,9 @@ To use Flux with `spark-submit`, first download the `marklogic-flux-2.2.0-all.ja
 its dependencies, excluding those of Spark itself, which will be provided via the Spark cluster that you connect to 
 via `spark-submit`. 
 
-You can now run any Flux command with `spark-submit`. As of Flux 2.0.0, Flux depends on Spark 4.1.1, and thus you should
-use Spark 4.1.1 or higher. Prior versions of Spark 4.x may work as well. Please also ensure that you use a Spark 
-runtime that depends on Scala 2.13.
+You can now run any Flux command with `spark-submit`. As of Flux 2.2.0, Flux depends on Spark 4.2.1 and requires 
+Spark 4.2.0 or higher, which is the minimum version supported by the MarkLogic Spark connector that Flux uses. Please 
+also ensure that you use a Spark runtime that depends on Scala 2.13.
 
 The following shows a notional example of running the Flux `import-files` command:
 
@@ -86,9 +86,10 @@ to the Flux jar - the "application jar" - must be globally visible inside your c
 If you wish to run a Flux command that accesses an S3 path, you must use the `--packages` option with `spark-submit`
 to include the necessary dependencies to allow for Spark to access S3, as shown below:
 
-    --packages org.apache.hadoop:hadoop-aws:3.3.4,org.apache.hadoop:hadoop-client:3.3.4
+    --packages org.apache.hadoop:hadoop-aws:3.5.0,org.apache.hadoop:hadoop-client:3.5.0
 
-The above packages are not included in the Flux jar file, as the version required by your Spark cluster may differ.
+The above packages are not included in the Flux jar file, as the version required by your Spark cluster may differ. 
+The version shown above is the Hadoop version that Flux 2.2.0 is built with.
 
 ### Using Avro data with spark-submit
 
