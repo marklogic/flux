@@ -89,7 +89,7 @@ using the `--incremental-write-schema` and `--incremental-write-view` options. B
 with `--incremental-write-schema` defining the schema name and `--incremental-write-view` defining the view name.
 
 The view must expose a column named `uri` containing document URIs and a column containing the stored hash values. The hash column
-name must match the hash key name (see [Customizing the hash key name](#customizing-the-hash-key-name) below), 
+name must match the hash key name (see [Customizing the hash key name](#customizing-the-metadata-key-names) below), 
 which defaults to `incrementalWriteHash`.
 
 The following shows a simple TDE template that would work with this feature:

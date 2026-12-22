@@ -93,7 +93,7 @@ See [Common Options](../common-options.md) for more information on using `--spar
 Flux can export files to [Azure Storage](https://docs.microsoft.com/en-us/azure/storage/common/storage-introduction) using either [Azure Blob Storage](https://docs.microsoft.com/en-us/azure/storage/blobs/storage-blobs-introduction) or [Azure Data Lake Storage](https://docs.microsoft.com/en-us/azure/storage/blobs/data-lake-storage-introduction).
 
 The examples below use notional values for options that contain credentials. To avoid typing credentials in plaintext,
-consider storing them in [an options file](../../common-options.md).
+consider storing them in [an options file](../common-options.md).
 
 > When exporting to Azure Blob Storage, you may notice that folders appear as both a folder structure and
 > a blob with the same name. This is normal behavior - Azure Blob Storage uses special marker blobs to represent

@@ -272,7 +272,7 @@ You can configure a namespace for the embedding element via the following option
 Flux strives to optimize your data pipeline by supporting both splitting and embedding in the same import operation. 
 This section shows an example of an import command that utilizes the options for splitting and embedding. The intent
 is that this example can serve as a good starting point for your own import or copy command. You may then wish to use
-some of the above embedding options or [splitting options](splitting.md) to customize how text is split and how 
+some of the above embedding options or [splitting options](../splitting.md) to customize how text is split and how 
 embeddings are added. 
 
 Consider the following requirements for splitting and adding embeddings to files as they are imported:

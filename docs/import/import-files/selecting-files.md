@@ -179,7 +179,7 @@ For example, the following sets the connection timeout:
 
 `--spark-conf spark.hadoop.fs.s3a.connection.timeout=300000`
 
-See [Common Options](../common-options.md) for more information on using `--spark-conf`.
+See [Common Options](../../common-options.md) for more information on using `--spark-conf`.
 
 ## Importing from Azure Storage
 

@@ -348,7 +348,7 @@ more partitions will help avoid JVM heap space issues due to the memory consumed
 on each entry before the ZIP file is closed.
 
 When exporting documents to files, the number of partitions impacts how many files will be written. For example, run
-the following command below from the [Getting Started guide](getting-started.md):
+the following command below from the [Getting Started guide](../getting-started.md):
 
 {% tabs log %}
 {% tab log Unix %}
