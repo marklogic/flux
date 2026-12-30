@@ -6,9 +6,14 @@ package com.marklogic.flux.impl;
 import com.marklogic.flux.api.AzureStorageType;
 import com.marklogic.flux.api.ReadFilesOptions;
 import com.marklogic.flux.impl.importdata.ReadFilesParams;
+import org.apache.hadoop.conf.ConfigRedactor;
 import org.apache.hadoop.conf.Configuration;
+import org.apache.hadoop.fs.azurebfs.AbfsConfiguration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import picocli.CommandLine;
 
 import java.util.Arrays;
@@ -41,6 +46,22 @@ class AzureStorageParamsTest {
 
         assertEquals("test-access-key",
             conf.get("fs.azure.account.key.teststorage.blob.core.windows.net"));
+        assertEquals("false",
+            conf.get("fs.azure.account.hns.enabled.teststorage.blob.core.windows.net"));
+    }
+
+    @Test
+    void blobStorageWithAccessKeyDoesNotOverrideUserHnsSetting() {
+        conf.set("fs.azure.account.hns.enabled.teststorage.blob.core.windows.net", "true");
+        options.azureStorage(azure -> azure
+            .storageAccount("teststorage")
+            .storageType(AzureStorageType.BLOB)
+            .accessKey("test-access-key"));
+
+        params.addToHadoopConfiguration(conf);
+
+        assertEquals("true",
+            conf.get("fs.azure.account.hns.enabled.teststorage.blob.core.windows.net"));
     }
 
     @Test
@@ -55,6 +76,26 @@ class AzureStorageParamsTest {
 
         assertEquals("test-sas-token",
             conf.get("fs.azure.sas.testcontainer.teststorage.blob.core.windows.net"));
+        assertNull(conf.get("fs.azure.account.hns.enabled.teststorage.blob.core.windows.net"));
+    }
+
+    @Test
+    void blobStorageCredentialsAreRedacted() {
+        final String sasKey = "fs.azure.sas.testcontainer.teststorage.blob.core.windows.net";
+        assertEquals("test-sas-token", new ConfigRedactor(conf).redact(sasKey, "test-sas-token"),
+            "Hadoop is not expected to redact a Blob Storage SAS token by default; if it now does, that is fine.");
+
+        options.azureStorage(azure -> azure
+            .storageAccount("teststorage")
+            .storageType(AzureStorageType.BLOB)
+            .containerName("testcontainer")
+            .sasToken("test-sas-token"));
+        params.addToHadoopConfiguration(conf);
+
+        ConfigRedactor redactor = new ConfigRedactor(conf);
+        assertNotEquals("test-sas-token", redactor.redact(sasKey, conf.get(sasKey)));
+        assertNotEquals("test-key", redactor.redact("fs.azure.account.key.teststorage.blob.core.windows.net", "test-key"));
+        assertEquals("false", redactor.redact("fs.azure.account.hns.enabled.teststorage.blob.core.windows.net", "false"));
     }
 
     @Test
@@ -94,17 +135,60 @@ class AzureStorageParamsTest {
             conf.get("fs.azure.account.auth.type.teststorage.dfs.core.windows.net"));
         assertEquals("test-shared-key",
             conf.get("fs.azure.account.key.teststorage.dfs.core.windows.net"));
+        assertNull(conf.get("fs.azure.account.hns.enabled.teststorage.blob.core.windows.net"));
+        assertNull(conf.get("fs.azure.account.hns.enabled.teststorage.dfs.core.windows.net"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "sv=2023-11-03&ss=b&srt=co&sp=rl&sig=account%2Bsignature",
+        "sv=2023-11-03&sr=c&sp=rl&skoid=test&sig=delegation%2Bsignature"
+    })
+    void dataLakeStorageWithSasToken(String token) throws Exception {
+        options.azureStorage(azure -> azure.storageAccount("teststorage")
+            .storageType(AzureStorageType.DATA_LAKE)
+            .containerName("testcontainer")
+            .sasToken(token));
+
+        params.addToHadoopConfiguration(conf);
+
+        String accountHost = "teststorage.dfs.core.windows.net";
+        assertNull(conf.get("fs.azure.account.key." + accountHost));
+        AbfsConfiguration abfs = new AbfsConfiguration(conf, accountHost);
+        assertEquals(token, abfs.getSASTokenProvider()
+            .getSASToken(accountHost, "testcontainer", "/reports", "list"));
+        assertEquals(List.of("abfss://testcontainer@teststorage.dfs.core.windows.net/reports"),
+            params.transformPathsIfNecessary(List.of("reports")));
+
+        ConfigRedactor redactor = new ConfigRedactor(conf);
+        assertNotEquals("test-key", redactor.redact("fs.azure.account.key." + accountHost, "test-key"));
+        assertNotEquals(token, redactor.redact("fs.azure.sas.fixed.token." + accountHost, token));
     }
 
     @Test
-    void dataLakeStorageWithoutSharedKey() {
+    void dataLakeStoragePrefersSharedKeyOverSasToken() {
         options.azureStorage(azure -> azure.storageAccount("teststorage")
-            .storageType(AzureStorageType.DATA_LAKE));
-        // Missing shared key
+            .storageType(AzureStorageType.DATA_LAKE)
+            .sharedKey("test-shared-key")
+            .sasToken("test-sas-token"));
+
+        params.addToHadoopConfiguration(conf);
+
+        assertEquals("SharedKey", conf.get("fs.azure.account.auth.type.teststorage.dfs.core.windows.net"));
+        assertNull(conf.get("fs.azure.sas.fixed.token.teststorage.dfs.core.windows.net"));
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {" "})
+    void dataLakeStorageWithoutUsableCredentials(String token) {
+        options.azureStorage(azure -> azure.storageAccount("teststorage")
+            .storageType(AzureStorageType.DATA_LAKE)
+            .sasToken(token));
 
         IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
             () -> params.addToHadoopConfiguration(conf));
-        assertEquals("Shared key must be provided for Azure Data Lake Storage.",
+        assertEquals("Either shared key or SAS token must be provided for Azure Data Lake Storage.",
             exception.getMessage());
     }
 
@@ -169,7 +253,7 @@ class AzureStorageParamsTest {
 
         IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
             () -> params.addToHadoopConfiguration(conf));
-        assertEquals("Shared key must be provided for Azure Data Lake Storage.",
+        assertEquals("Either shared key or SAS token must be provided for Azure Data Lake Storage.",
             exception.getMessage());
     }
 
@@ -279,7 +363,7 @@ class AzureStorageParamsTest {
 
         IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
             () -> params.addToHadoopConfiguration(conf));
-        assertEquals("Shared key must be provided for Azure Data Lake Storage.",
+        assertEquals("Either shared key or SAS token must be provided for Azure Data Lake Storage.",
             exception.getMessage());
     }
 

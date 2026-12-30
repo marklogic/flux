@@ -179,7 +179,7 @@ For example, the following sets the connection timeout:
 
 `--spark-conf spark.hadoop.fs.s3a.connection.timeout=300000`
 
-See [Common Options](../common-options.md) for more information on using `--spark-conf`.
+See [Common Options](../../common-options.md) for more information on using `--spark-conf`.
 
 ## Importing from Azure Storage
 
@@ -259,11 +259,13 @@ bin\flux import-files ^
 
 ### Data Lake Storage Authentication
 
-Azure Data Lake Storage uses [shared key authentication](https://docs.microsoft.com/en-us/azure/storage/common/storage-account-keys-manage).
-You can define a shared key via the `--azure-shared-key` option, and must also include `--azure-storage-type DATA_LAKE`
-to indicate that you are using Data Lake Storage instead of Blob Storage. As of Flux 2.1.2, `--azure-shared-key` supports
-masked interactive input: specify the option name without a value and Flux will prompt you to enter the value with
-no-echo input.
+Set `--azure-storage-type DATA_LAKE` and provide either `--azure-shared-key` for
+[shared key authentication](https://docs.microsoft.com/en-us/azure/storage/common/storage-account-keys-manage)
+or `--azure-sas-token` for [SAS authentication](https://docs.microsoft.com/en-us/azure/storage/common/storage-sas-overview).
+If you supply both options, Flux uses the shared key. SAS authentication for Data Lake Storage was added in 
+Flux 2.2.0.
+As of Flux 2.1.2, both credential options support masked interactive input: omit the value after either option to enter
+it at a masked prompt.
 
 {% tabs log %}
 {% tab log Unix %}

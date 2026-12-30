@@ -22,7 +22,7 @@ To add Flux as a dependency to your application, add the following to your Maven
 <dependency>
   <groupId>com.marklogic</groupId>
   <artifactId>flux-api</artifactId>
-  <version>2.0.0</version>
+  <version>2.2.0</version>
 </dependency>
 ```
 
@@ -30,7 +30,7 @@ Or if you are using Gradle, add the following to your `build.gradle` file:
 
 ```
 dependencies {
-  implementation "com.marklogic:flux-api:2.1.2"
+  implementation "com.marklogic:flux-api:2.2.0"
 }
 ```
 
@@ -82,18 +82,18 @@ If you are using Maven, you must add the following to your `pom.xml` file:
 If you wish to use Flux's text extraction capabilities, you will need to include the following Apache Tika libraries
 as dependencies in your project:
 
-- For extracting text from Microsoft Office files, include `org.apache.tika:tika-parser-microsoft-module:3.2.3`.
-- For extracting text from PDF files, include `org.apache.tika:tika-parser-pdf-module:3.2.3`.
+- For extracting text from Microsoft Office files, include `org.apache.tika:tika-parser-microsoft-module:3.3.3`.
+- For extracting text from PDF files, include `org.apache.tika:tika-parser-pdf-module:3.3.3`.
 
-Apache Tika supports [additional formats](https://tika.apache.org/3.2.3/formats.html) 
+Apache Tika supports [additional formats](https://tika.apache.org/3.3.2/formats.html) 
 that may require including other Tika libraries as dependencies.
 
 If you wish to use Flux's support for adding embeddings while importing data, 
 you will likely want to include one of the following, depending on which embedding model you are using:
 
-- For Azure OpenAI, include `com.marklogic:flux-embedding-model-azure-open-ai:2.0.0`.
-- For miniml, include `com.marklogic:flux-embedding-model-minilm:2.0.0`.
-- For Ollama, include `com.marklogic:flux-embedding-model-ollama:2.0.0`.
+- For Azure OpenAI, include `com.marklogic:flux-embedding-model-azure-open-ai:2.2.0`.
+- For miniml, include `com.marklogic:flux-embedding-model-minilm:2.2.0`.
+- For Ollama, include `com.marklogic:flux-embedding-model-ollama:2.2.0`.
 
 ## Javadocs
 
@@ -142,7 +142,7 @@ public class App {
             .from(options -> options
                 .paths("path/to/data"))
             .to(options -> options
-                .collections("imported-files", "example-data)
+                .collections("imported-files", "example-data")
                 .permissionsString("rest-reader,read,rest-writer,update"))
             .execute();
     }
@@ -161,7 +161,7 @@ buildscript {
     mavenCentral()
   }
   dependencies {
-    classpath "com.marklogic:flux-api:2.1.2"
+    classpath "com.marklogic:flux-api:2.2.0"
   }
 }
 ```
@@ -215,7 +215,7 @@ buildscript {
     mavenCentral()
   }
   dependencies {
-    classpath "com.marklogic:flux-api:2.0.0"
+    classpath "com.marklogic:flux-api:2.2.0"
   }
   configurations.all {
     resolutionStrategy.eachDependency { DependencyResolveDetails details ->

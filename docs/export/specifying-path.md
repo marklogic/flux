@@ -93,7 +93,7 @@ See [Common Options](../common-options.md) for more information on using `--spar
 Flux can export files to [Azure Storage](https://docs.microsoft.com/en-us/azure/storage/common/storage-introduction) using either [Azure Blob Storage](https://docs.microsoft.com/en-us/azure/storage/blobs/storage-blobs-introduction) or [Azure Data Lake Storage](https://docs.microsoft.com/en-us/azure/storage/blobs/data-lake-storage-introduction).
 
 The examples below use notional values for options that contain credentials. To avoid typing credentials in plaintext,
-consider storing them in [an options file](../../common-options.md).
+consider storing them in [an options file](../common-options.md).
 
 > When exporting to Azure Blob Storage, you may notice that folders appear as both a folder structure and
 > a blob with the same name. This is normal behavior - Azure Blob Storage uses special marker blobs to represent
@@ -133,6 +133,11 @@ bin\flux export-files ^
 {% endtab %}
 {% endtabs %}
 
+> When using `--azure-access-key`, Flux tells the underlying Hadoop library that the storage account does not have
+> "Hierarchical namespace" enabled. Prior to this, exporting to an Azure Blob Storage account with "Hierarchical
+> namespace" disabled could fail with the error `Blob Endpoint Url Cannot be used to initialize filesystem for HNS Account`.
+> You can override this setting via `--spark-conf "spark.hadoop.fs.azure.account.hns.enabled.your-storage-account.blob.core.windows.net=true"`.
+
 **SAS Token Authentication**
 
 If you are using [SAS (Shared Access Signature) tokens](https://docs.microsoft.com/en-us/azure/storage/common/storage-sas-overview),
@@ -167,11 +172,13 @@ bin\flux export-files ^
 
 ### Azure Data Lake Storage Authentication
 
-Azure Data Lake Storage uses [shared key authentication](https://docs.microsoft.com/en-us/azure/storage/common/storage-account-keys-manage).
-You can define a shared key via the `--azure-shared-key` option, and must also include `--azure-storage-type DATA_LAKE`
-to indicate that you are using Data Lake Storage instead of Blob Storage. As of Flux 2.1.2, `--azure-shared-key` supports
-masked interactive input: specify the option name without a value and Flux will prompt you to enter the value with
-no-echo input.
+Set `--azure-storage-type DATA_LAKE` and provide either `--azure-shared-key` for
+[shared key authentication](https://docs.microsoft.com/en-us/azure/storage/common/storage-account-keys-manage)
+or `--azure-sas-token` for [SAS authentication](https://docs.microsoft.com/en-us/azure/storage/common/storage-sas-overview).
+If you supply both options, Flux uses the shared key. SAS authentication for Data Lake Storage was added in 
+Flux 2.2.0.
+As of Flux 2.1.2, both credential options support masked interactive input: omit the value after either option to enter
+it at a masked prompt.
 
 {% tabs log %}
 {% tab log Unix %}

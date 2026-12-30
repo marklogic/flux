@@ -46,9 +46,9 @@ refers to the Flux support for generating and adding embeddings. The value of th
 
 As of the 1.2.0 release, Flux recognizes the following abbreviations as a matter of convenience to avoid typing the full class name:
 
-- `--embedder azure` refers to the embedding model provided by the `flux-embedding-model-azure-open-ai-2.1.0.jar` file.
-- `--embedder minilm` refers to the embedding model provided by the `flux-embedding-model-minilm-2.1.0.jar` file.
-- `--embedder ollama` refers to the embedding model provided by the `flux-embedding-model-ollama-2.1.0.jar` file. 
+- `--embedder azure` refers to the embedding model provided by the `flux-embedding-model-azure-open-ai-2.2.0.jar` file.
+- `--embedder minilm` refers to the embedding model provided by the `flux-embedding-model-minilm-2.2.0.jar` file.
+- `--embedder ollama` refers to the embedding model provided by the `flux-embedding-model-ollama-2.2.0.jar` file. 
 
 The JAR files associated with each of the above abbreviations can be downloaded from the 
 [Flux releases site](https://github.com/marklogic/flux/releases) and added to the `./ext` directory in a Flux 
@@ -73,7 +73,7 @@ file in your Flux installation and change the `logger.langchain4j.level` logger 
 
 ### Azure OpenAI options
 
-The `flux-embedding-model-azure-open-ai-2.1.0.jar` file uses 
+The `flux-embedding-model-azure-open-ai-2.2.0.jar` file uses 
 [LangChain4's support](https://docs.langchain4j.dev/integrations/embedding-models/azure-open-ai) for 
 [Azure OpenAI](https://azure.microsoft.com/en-us/products/ai-services/openai-service) and
 supports the following options:
@@ -120,7 +120,7 @@ require any setup or configuration.
 
 ### Ollama options
 
-The `flux-embedding-model-ollama-2.1.0.jar` file uses 
+The `flux-embedding-model-ollama-2.2.0.jar` file uses 
 [LangChain4j's support](https://docs.langchain4j.dev/integrations/embedding-models/ollama) for 
 [Ollama](https://ollama.com/) and supports the following options:
 
@@ -238,6 +238,10 @@ also use a [MarkLogic REST transform](https://docs.marklogic.com/guide/rest-dev/
 embeddings are stored in your documents. See the [guide on common import options](../common-import-features.md) for more
 information on transforms. 
 
+Flux records the model name reported by the selected embedding model on each chunk as a `model-name` property in JSON
+or a `model-name` element in XML. For Ollama, this is the name configured with `--embedder-prop model-name`. If an
+integration does not report a specific name, the value is `unknown`.
+
 ### JSON documents
 
 By default, Flux will store an embedding in an array named `_vector` that is added to the chunk object. Each value in 
@@ -268,7 +272,7 @@ You can configure a namespace for the embedding element via the following option
 Flux strives to optimize your data pipeline by supporting both splitting and embedding in the same import operation. 
 This section shows an example of an import command that utilizes the options for splitting and embedding. The intent
 is that this example can serve as a good starting point for your own import or copy command. You may then wish to use
-some of the above embedding options or [splitting options](splitting.md) to customize how text is split and how 
+some of the above embedding options or [splitting options](../splitting.md) to customize how text is split and how 
 embeddings are added. 
 
 Consider the following requirements for splitting and adding embeddings to files as they are imported:

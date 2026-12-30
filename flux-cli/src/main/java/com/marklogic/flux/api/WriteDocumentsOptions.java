@@ -37,6 +37,15 @@ public interface WriteDocumentsOptions<T extends WriteDocumentsOptions> {
      */
     T embedder(Consumer<EmbedderOptions> consumer);
 
+    /**
+     * Configures incremental writing, which avoids writing documents that have not changed since they were last
+     * written to MarkLogic. Incremental writing must be enabled via {@link IncrementalWriteOptions#enable()}.
+     *
+     * @param consumer for configuring incremental write behavior
+     * @since 2.2.0
+     */
+    T incrementalWrite(Consumer<IncrementalWriteOptions> consumer);
+
     T temporalCollection(String temporalCollection);
 
     T threadCount(int threadCount);
@@ -61,6 +70,14 @@ public interface WriteDocumentsOptions<T extends WriteDocumentsOptions> {
      * @since 2.0.0
      */
     T uriTemplateWarnOnMissingField();
+
+    /**
+     * Causes Flux to hash each resolved expression value using SHA-256 before substituting it into the URI template.
+     *
+     * @return this options instance
+     * @since 2.2.0
+     */
+    T uriTemplateHashValues();
 
     /**
      * @since 1.3.0

@@ -35,7 +35,7 @@ public class AzureStorageParams implements AzureStorageOptions {
 
     @CommandLine.Option(
         names = "--azure-sas-token",
-        description = "Azure SAS token for Blob Storage authentication.",
+        description = "Azure SAS token for Blob Storage or Data Lake Storage authentication.",
         interactive = true,
         arity = "0..1"
     )
@@ -67,7 +67,9 @@ public class AzureStorageParams implements AzureStorageOptions {
 
     private void configureBlobStorage(Configuration conf) {
         if (OptionsUtil.hasText(accessKey)) {
-            conf.set(String.format("fs.azure.account.key.%s.blob.core.windows.net", storageAccount), accessKey);
+            HadoopCredentials.set(conf, String.format("fs.azure.account.key.%s.blob.core.windows.net", storageAccount), accessKey);
+            // Hadoop's namespace auto-detection can misidentify a Blob account as HNS; a --spark-conf value still wins.
+            conf.setIfUnset(String.format("fs.azure.account.hns.enabled.%s.blob.core.windows.net", storageAccount), "false");
         } else if (OptionsUtil.hasText(sasToken)) {
             configureBlobStorageWithSasToken(conf);
         } else {
@@ -77,18 +79,29 @@ public class AzureStorageParams implements AzureStorageOptions {
 
     private void configureBlobStorageWithSasToken(Configuration conf) {
         if (OptionsUtil.hasText(containerName)) {
-            conf.set(String.format("fs.azure.sas.%s.%s.blob.core.windows.net", containerName, storageAccount), sasToken);
+            HadoopCredentials.set(conf, String.format("fs.azure.sas.%s.%s.blob.core.windows.net", containerName, storageAccount), sasToken);
         } else {
             throw new IllegalArgumentException("Container name must be provided when using SAS token for Azure Blob Storage.");
         }
     }
 
     private void configureDataLakeStorage(Configuration conf) {
-        if (!OptionsUtil.hasText(sharedKey)) {
-            throw new IllegalArgumentException("Shared key must be provided for Azure Data Lake Storage.");
+        final String accountHost = storageAccount + ".dfs.core.windows.net";
+        final String authTypeKey = "fs.azure.account.auth.type." + accountHost;
+        if (OptionsUtil.hasText(sharedKey)) {
+            conf.set(authTypeKey, "SharedKey");
+            HadoopCredentials.set(conf, "fs.azure.account.key." + accountHost, sharedKey);
+            return;
         }
-        conf.set(String.format("fs.azure.account.auth.type.%s.dfs.core.windows.net", storageAccount), "SharedKey");
-        conf.set(String.format("fs.azure.account.key.%s.dfs.core.windows.net", storageAccount), sharedKey);
+
+        String token = sasToken == null ? "" : sasToken.trim();
+        if (!OptionsUtil.hasText(token)) {
+            throw new IllegalArgumentException("Either shared key or SAS token must be provided for Azure Data Lake Storage.");
+        }
+
+        // ABFS uses its built-in fixed-token provider when no custom provider is configured.
+        conf.set(authTypeKey, "SAS");
+        HadoopCredentials.set(conf, "fs.azure.sas.fixed.token." + accountHost, token);
     }
 
     /**

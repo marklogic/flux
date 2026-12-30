@@ -9,7 +9,8 @@ Flux supports incremental writing, which skips writing a document to MarkLogic w
 changed since it was last written. This can significantly reduce load on MarkLogic and speed up repeated import runs
 when only a subset of your source data changes between runs.
 
-Incremental write can be applied to every import command regardless of the data source.
+Incremental write can be applied to every import command regardless of the data source. Starting in Flux 2.2.0, it can
+also be applied to the `copy` command and configured via the [Flux API](../api.md).
 
 ## Table of contents
 {: .no_toc .text-delta }
@@ -42,9 +43,13 @@ Flux can retrieve stored hashes in two ways:
 
 ## Enabling incremental write
 
-To enable incremental write on any import command, add the following option:
+To enable incremental write on any import command, or on the `copy` command starting in Flux 2.2.0, add the following 
+option:
 
     --incremental-write
+
+The `--incremental-write-source-uri-name` option described below is only available as a command line option; it has 
+no equivalent in the Flux API.
 
 The incremental write feature depends on the existence of a field named `incrementalWriteHash` that also has a range index applied to it. 
 You can [configure this manually](https://docs.progress.com/bundle/marklogic-server-administrate-12/page/topics/fields-database-settings/configuring-fields/configuring-a-new-metadata-field.html) 
@@ -84,7 +89,7 @@ using the `--incremental-write-schema` and `--incremental-write-view` options. B
 with `--incremental-write-schema` defining the schema name and `--incremental-write-view` defining the view name.
 
 The view must expose a column named `uri` containing document URIs and a column containing the stored hash values. The hash column
-name must match the hash key name (see [Customizing the hash key name](#customizing-the-hash-key-name) below), 
+name must match the hash key name (see [Customizing the hash key name](#customizing-the-metadata-key-names) below), 
 which defaults to `incrementalWriteHash`.
 
 The following shows a simple TDE template that would work with this feature:
@@ -130,7 +135,7 @@ At the end of a run, Flux logs a `Skipped count: N` message when any documents w
 the usual `Success count` message. This gives you a final tally of how many documents were skipped during the run.
 
 During a run, Flux also logs periodic `Documents skipped: N` messages showing a running total of skipped documents.
-By default these are logged on every 10,000 skipped documents. You can customize this interval with `--log-skipped`.
+By default, these are logged on every 10,000 skipped documents. You can customize this interval with `--log-skipped`.
 For example, the following will log a progress message on every 500 skipped documents:
 
     --log-skipped 500
@@ -151,6 +156,22 @@ name you want the timestamp stored under:
     --incremental-write-timestamp-name myWriteTimestamp
 
 Documents that are skipped due to an unchanged hash will not have their timestamp updated.
+
+## Matching on a field instead of the URI
+
+In some cases, the URI of the document that an incoming document should be compared to has been altered such that 
+the original URI no longer exists. Starting with Flux 2.2.0, the `--incremental-write-source-uri-name` option can be used to 
+specify a document metadata key that contains the original URI of the document, which Flux will set when it writes the 
+document. You must then create a [MarkLogic field](https://docs.marklogic.com/12.0/admin-help/field) on this metadata 
+key, along with a field range index on the field, and Flux will retrieve hashes via this field range index 
+instead of via the document URI. 
+
+Note that you can use this option when using a schema and a view as well. Flux will store the document URI using the
+given metadata key name. You can then use a view that projects the `uri` column value from the field instead of from 
+the document URI. For example, given an option of `--incremental-write-source-uri-name mySourceUriKey`, 
+the `uri` column definition in a TDE template would have the following expression:
+
+    xdmp:node-metadata-value(., 'mySourceUriKey')
 
 ## Controlling the hash calculation
 
@@ -197,3 +218,19 @@ To disable this behavior, include the `--incremental-write-disable-json-canonica
 know that the JSON documents you write to MarkLogic do not require any canonicalization, e.g. the order of keys in 
 each document is guaranteed to be the same, and thus you can avoid the cost of canonicalizing each JSON document.
 
+## Generating deterministic URIs with URI templates
+
+Incremental write relies on consistent, deterministic URIs across repeated import runs so that existing documents in 
+MarkLogic can be matched against incoming records. While file-based imports naturally produce consistent URIs based on 
+file paths, tabular data sources (such as JDBC, CSV, or JSON lines) often lack inherent file paths.
+
+In such cases, you can combine `--incremental-write` with `--uri-template` and `--uri-template-hash-values` (added in 
+Flux 2.2.0). Hashing expression values in the template produces consistent, deterministic URIs while preventing 
+sensitive primary keys (such as SSNs or account numbers) from appearing verbatim in document URIs:
+
+    --incremental-write \
+    --uri-template "/employee/{id}.json" \
+    --uri-template-hash-values
+
+Note that unsalted SHA-256 hashing provides pseudonymization rather than full anonymization, as low-entropy values 
+could potentially be recovered via dictionary or brute-force attacks.
