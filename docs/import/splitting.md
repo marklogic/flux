@@ -396,13 +396,13 @@ collection names:
 
     --splitter-sidecar-collections collection1,collection2,etc
 
-To have sidecar chunk documents inherit the collections of their source document, include:
+Starting in Flux 2.2.0, to have sidecar chunk documents inherit the collections of their source document, include:
 
     --splitter-sidecar-inherit-collections
 
 When `--splitter-sidecar-inherit-collections` is enabled, each sidecar document will receive the collections of its source document. If `--splitter-sidecar-collections` is also specified, the resulting collections will be the deduplicated union of the inherited collections and the explicitly specified collections. If the source document has no collections, only the explicit collections (if any) are applied.
 
-To have sidecar chunk documents inherit the permissions of their source document, include:
+Starting in Flux 2.2.0, to have sidecar chunk documents inherit the permissions of their source document, include:
 
     --splitter-sidecar-inherit-permissions
 

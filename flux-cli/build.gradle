@@ -30,7 +30,7 @@ dependencies {
   implementation "info.picocli:picocli:${picocliVersion}"
 
   // Need this for compilation as it's not an API dependency of the Spark connector.
-  compileOnly "com.marklogic:marklogic-client-api:8.3-SNAPSHOT"
+  compileOnly "com.marklogic:marklogic-client-api:8.2.1"
 
   // The shadow jar intended for usage with spark-submit needs the above "core" libraries as well, but not the Spark
   // API since spark-submit provides that.

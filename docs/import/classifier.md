@@ -43,7 +43,7 @@ The table below lists each of the options used to configure how the classifier i
 | `--classifier-batch-size`  | Set the number of text chunks to send in a single request to the classifier. Defaults to 20. |
 | `--classifier-socket-timeout`     | Set the socket timeout in seconds for classification requests. Defaults to 10. |
 | `--classifier-connection-timeout` | Set the connection timeout in seconds for classification requests. Defaults to 10. |
-| `--classifier-skip-document`      | Classify only chunks of text and skip classifying each whole document. Requires `--splitter-*` options; otherwise no text is classified. |
+| `--classifier-skip-document`      | Added in 2.2.0; classify only chunks of text and skip classifying each whole document. Requires `--splitter-*` options; otherwise no text is classified. |
 | `--classifier-prop key=value` | Specify additional options for configuring the behavior of the classifier service. |
 
 As an example, the following options - applicable to any import command - would result in the text of each document
@@ -76,7 +76,7 @@ classification by default:
 2. The text chunks are grouped into multi-article requests (controlled by `--classifier-batch-size`), and each chunk
    receives its own classification.
 
-If you only need classification on the chunks, include `--classifier-skip-document`. This avoids one classifier request
+If you only need classification on the chunks, include `--classifier-skip-document`, available as of Flux 2.2.0. This avoids one classifier request
 per document—reducing total request volume and helping stay within licensed concurrency limits—and omits the
 document-level classification element while still classifying all chunks. Note that `--classifier-skip-document` should
 be used together with `--splitter-*` options; otherwise, no text will be classified.
